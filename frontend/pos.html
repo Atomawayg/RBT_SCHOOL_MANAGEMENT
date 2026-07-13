@@ -1,0 +1,278 @@
+<title>ขายหน้าร้าน — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container">
+  <div id="message"></div>
+
+  <div class="pos-layout">
+    <!-- Left: product search + list -->
+    <div class="card">
+      <label for="barcode">สแกน/พิมพ์บาร์โค้ด แล้วกด Enter</label>
+      <input id="barcode" placeholder="เช่น 8850001000019" autofocus />
+
+      <h3 style="margin-top:0">รายการสินค้า</h3>
+      <table>
+        <thead>
+          <tr><th>สินค้า</th><th>ราคา</th><th>คงเหลือ</th><th></th></tr>
+        </thead>
+        <tbody id="product-list"></tbody>
+      </table>
+    </div>
+
+    <!-- Right: cart + checkout -->
+    <div class="card">
+      <h3 style="margin-top:0">ตะกร้า</h3>
+      <table>
+        <thead>
+          <tr><th>สินค้า</th><th>จำนวน</th><th>รวม</th><th></th></tr>
+        </thead>
+        <tbody id="cart-body"></tbody>
+      </table>
+      <div class="cart-total-row">
+        <span>ยอดรวม</span>
+        <span id="cart-total">0.00</span>
+      </div>
+
+      <div class="payment-toggle" style="margin-top:16px">
+        <button type="button" id="btn-pay-cash" class="selected" onclick="setPaymentMethod('cash')">เงินสด</button>
+        <button type="button" id="btn-pay-wallet" onclick="setPaymentMethod('wallet')">เงินในบัญชีนักเรียน</button>
+      </div>
+
+      <div id="cash-panel">
+        <label for="received">รับเงินมา</label>
+        <input id="received" type="number" min="0" step="0.01" oninput="renderCart()" />
+        <div id="change-display" style="color:var(--text-muted);font-size:0.9rem;margin-top:-10px;margin-bottom:16px"></div>
+      </div>
+
+      <div id="wallet-panel" style="display:none">
+        <label for="student-code">รหัสนักเรียน</label>
+        <input id="student-code" placeholder="เช่น 10001" onchange="lookupStudent()" />
+        <div id="student-info"></div>
+      </div>
+
+      <button id="btn-checkout" style="width:100%" onclick="checkout()" disabled>ชำระเงิน</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">รายการขายล่าสุด</h3>
+    <table>
+      <thead>
+        <tr><th>เลขที่ใบเสร็จ</th><th>เวลา</th><th>ยอดรวม</th><th>ชำระโดย</th><th>สถานะ</th><th></th></tr>
+      </thead>
+      <tbody id="sales-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("pos");
+
+  let products = [];
+  let cart = []; // { product, qty }
+  let paymentMethod = "cash";
+  let currentStudent = null;
+
+  async function loadProducts() {
+    products = await Api.get("/products");
+    const tbody = document.getElementById("product-list");
+    tbody.innerHTML = products
+      .map(
+        (p) => `
+      <tr>
+        <td>${p.name}</td>
+        <td>${formatMoney(p.price)}</td>
+        <td>${p.stock_qty}</td>
+        <td class="row-actions"><button onclick="addToCart(${p.id})">เพิ่ม</button></td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  function addToCart(productId) {
+    const product = products.find((p) => p.id === productId);
+    if (!product) return;
+    const existing = cart.find((line) => line.product.id === productId);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({ product, qty: 1 });
+    }
+    renderCart();
+  }
+
+  document.getElementById("barcode").addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter") return;
+    const code = e.target.value.trim();
+    if (!code) return;
+    try {
+      const product = await Api.get(`/products/barcode/${encodeURIComponent(code)}`);
+      const existing = products.find((p) => p.id === product.id) || product;
+      if (!products.find((p) => p.id === product.id)) products.push(product);
+      addToCart(existing.id);
+      e.target.value = "";
+      showMessage("", "");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  });
+
+  function unitPriceFor(product) {
+    return paymentMethod === "wallet" ? Number(product.member_price) : Number(product.price);
+  }
+
+  function renderCart() {
+    const tbody = document.getElementById("cart-body");
+    tbody.innerHTML = cart
+      .map((line, idx) => {
+        const price = unitPriceFor(line.product);
+        return `
+      <tr>
+        <td>${line.product.name}</td>
+        <td><input class="qty-input" type="number" min="1" value="${line.qty}" onchange="updateQty(${idx}, this.value)" /></td>
+        <td>${formatMoney(price * line.qty)}</td>
+        <td class="row-actions"><button class="secondary" onclick="removeLine(${idx})">ลบ</button></td>
+      </tr>`;
+      })
+      .join("");
+
+    const total = cart.reduce((sum, line) => sum + unitPriceFor(line.product) * line.qty, 0);
+    document.getElementById("cart-total").textContent = formatMoney(total);
+
+    const received = Number(document.getElementById("received").value || 0);
+    const change = received - total;
+    document.getElementById("change-display").textContent =
+      paymentMethod === "cash" ? `เงินทอน: ${formatMoney(Math.max(change, 0))}` : "";
+
+    const btn = document.getElementById("btn-checkout");
+    if (cart.length === 0) {
+      btn.disabled = true;
+    } else if (paymentMethod === "cash") {
+      btn.disabled = received < total;
+    } else {
+      btn.disabled = !currentStudent || currentStudent.balance < total;
+    }
+  }
+
+  function updateQty(idx, value) {
+    const qty = Math.max(1, parseInt(value, 10) || 1);
+    cart[idx].qty = qty;
+    renderCart();
+  }
+
+  function removeLine(idx) {
+    cart.splice(idx, 1);
+    renderCart();
+  }
+
+  function setPaymentMethod(method) {
+    paymentMethod = method;
+    document.getElementById("btn-pay-cash").classList.toggle("selected", method === "cash");
+    document.getElementById("btn-pay-wallet").classList.toggle("selected", method === "wallet");
+    document.getElementById("cash-panel").style.display = method === "cash" ? "block" : "none";
+    document.getElementById("wallet-panel").style.display = method === "wallet" ? "block" : "none";
+    renderCart();
+  }
+
+  async function lookupStudent() {
+    const code = document.getElementById("student-code").value.trim();
+    const infoBox = document.getElementById("student-info");
+    currentStudent = null;
+    if (!code) {
+      infoBox.innerHTML = "";
+      renderCart();
+      return;
+    }
+    try {
+      const wallet = await Api.get(`/wallet/${encodeURIComponent(code)}`);
+      currentStudent = { code, balance: Number(wallet.balance) };
+      infoBox.innerHTML = `<div class="balance-display">
+        <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
+        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+      </div>`;
+    } catch (err) {
+      infoBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+    renderCart();
+  }
+
+  async function checkout() {
+    const body = {
+      items: cart.map((line) => ({ product_id: line.product.id, qty: line.qty })),
+      payment_method: paymentMethod,
+    };
+    if (paymentMethod === "cash") {
+      body.received_amount = Number(document.getElementById("received").value || 0);
+    } else {
+      body.student_code = currentStudent.code;
+    }
+
+    try {
+      const sale = await Api.post("/sales", body);
+      showMessage(
+        `ขายสำเร็จ เลขที่ใบเสร็จ ${sale.receipt_no} ${paymentMethod === "cash" ? `เงินทอน ${formatMoney(sale.change_amount)}` : ""}`,
+        "success"
+      );
+      cart = [];
+      document.getElementById("received").value = "";
+      document.getElementById("student-code").value = "";
+      document.getElementById("student-info").innerHTML = "";
+      currentStudent = null;
+      renderCart();
+      loadProducts();
+      loadRecentSales();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function loadRecentSales() {
+    const sales = await Api.get("/sales");
+    const tbody = document.getElementById("sales-body");
+    tbody.innerHTML = sales
+      .slice(0, 15)
+      .map(
+        (s) => `
+      <tr>
+        <td>${s.receipt_no}</td>
+        <td>${new Date(s.created_at).toLocaleString("th-TH")}</td>
+        <td>${formatMoney(s.total)}</td>
+        <td><span class="pill ${s.payment_method}">${s.payment_method === "cash" ? "เงินสด" : "เงินในบัญชี"}</span></td>
+        <td><span class="pill ${s.status === "voided" ? "voided" : "cash"}">${s.status === "voided" ? "ยกเลิกแล้ว" : "สำเร็จ"}</span></td>
+        <td class="row-actions">${
+          s.status === "voided" ? "" : `<button class="danger" onclick="voidSale(${s.id})">ยกเลิก</button>`
+        }</td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function voidSale(id) {
+    if (!confirm("ยืนยันยกเลิกรายการขายนี้?")) return;
+    try {
+      await Api.post(`/sales/${id}/void`, {});
+      showMessage("ยกเลิกรายการเรียบร้อย", "success");
+      loadProducts();
+      loadRecentSales();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+
+  loadProducts();
+  loadRecentSales();
+  renderCart();
+</script>

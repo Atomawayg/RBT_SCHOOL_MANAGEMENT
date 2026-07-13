@@ -1,0 +1,119 @@
+<title>เติมเงิน — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container" style="max-width:520px">
+  <div id="message"></div>
+
+  <div class="card">
+    <h3 style="margin-top:0">เติมเงินเข้าบัญชีนักเรียน</h3>
+
+    <label for="student-code">รหัสนักเรียน</label>
+    <input id="student-code" placeholder="เช่น 10001" onchange="lookupStudent()" />
+
+    <div id="student-info"></div>
+
+    <label for="amount">จำนวนเงินที่เติม (บาท)</label>
+    <input id="amount" type="number" min="1" step="0.01" />
+
+    <button id="btn-topup" style="width:100%" onclick="topup()" disabled>เติมเงิน</button>
+  </div>
+
+  <div class="card" style="margin-top:20px" id="history-card" style="display:none">
+    <h3 style="margin-top:0">รายการล่าสุด</h3>
+    <table>
+      <thead><tr><th>วันที่</th><th>ประเภท</th><th>จำนวน</th><th>คงเหลือหลังทำรายการ</th></tr></thead>
+      <tbody id="history-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("topup");
+
+  let currentStudent = null;
+
+  const TXN_LABEL = {
+    topup: "เติมเงิน",
+    purchase: "ซื้อสินค้า",
+    refund: "คืนเงิน (ยกเลิกรายการ)",
+    adjustment: "ปรับยอด",
+  };
+
+  async function lookupStudent() {
+    const code = document.getElementById("student-code").value.trim();
+    const infoBox = document.getElementById("student-info");
+    currentStudent = null;
+    document.getElementById("btn-topup").disabled = true;
+    if (!code) {
+      infoBox.innerHTML = "";
+      return;
+    }
+    try {
+      const wallet = await Api.get(`/wallet/${encodeURIComponent(code)}`);
+      currentStudent = { code, balance: Number(wallet.balance) };
+      infoBox.innerHTML = `<div class="balance-display">
+        <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
+        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+      </div>`;
+      document.getElementById("btn-topup").disabled = false;
+      renderHistory(wallet.recent_transactions);
+      showMessage("", "");
+    } catch (err) {
+      infoBox.innerHTML = "";
+      showMessage(err.message, "error");
+    }
+  }
+
+  function renderHistory(transactions) {
+    const card = document.getElementById("history-card");
+    const tbody = document.getElementById("history-body");
+    if (!transactions || transactions.length === 0) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    tbody.innerHTML = transactions
+      .map(
+        (t) => `
+      <tr>
+        <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
+        <td>${TXN_LABEL[t.type] || t.type}</td>
+        <td>${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
+        <td>${formatMoney(t.balance_after)}</td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function topup() {
+    const amount = Number(document.getElementById("amount").value || 0);
+    if (!currentStudent || amount <= 0) return;
+
+    try {
+      const wallet = await Api.post("/wallet/topup", { student_code: currentStudent.code, amount });
+      currentStudent.balance = Number(wallet.balance);
+      document.getElementById("student-info").innerHTML = `<div class="balance-display">
+        <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
+        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+      </div>`;
+      document.getElementById("amount").value = "";
+      renderHistory(wallet.recent_transactions);
+      showMessage(`เติมเงินสำเร็จ ${formatMoney(amount)} บาท`, "success");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+</script>

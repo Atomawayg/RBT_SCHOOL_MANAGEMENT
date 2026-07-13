@@ -1,0 +1,111 @@
+<title>จัดการสินค้า — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container">
+  <div id="message"></div>
+
+  <div class="card">
+    <h3 style="margin-top:0">เพิ่มสินค้าใหม่</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
+      <div><label>บาร์โค้ด</label><input id="new-barcode" /></div>
+      <div><label>ชื่อสินค้า</label><input id="new-name" /></div>
+      <div><label>หน่วย</label><input id="new-unit" value="ชิ้น" /></div>
+      <div><label>ราคา</label><input id="new-price" type="number" min="0" step="0.01" /></div>
+      <div><label>ราคาสมาชิก (จ่ายด้วยเงินในบัญชี)</label><input id="new-member-price" type="number" min="0" step="0.01" /></div>
+      <div><label>จำนวนคงเหลือ</label><input id="new-stock" type="number" min="0" step="1" /></div>
+    </div>
+    <button onclick="createProduct()">เพิ่มสินค้า</button>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">รายการสินค้าทั้งหมด</h3>
+    <table>
+      <thead>
+        <tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>ราคา</th><th>ราคาสมาชิก</th><th>คงเหลือ</th><th></th></tr>
+      </thead>
+      <tbody id="product-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("products");
+
+  if (Auth.getRole() !== "admin") {
+    document.querySelector(".container").innerHTML =
+      '<div class="error-box">หน้านี้สำหรับผู้ดูแลระบบเท่านั้น</div>';
+  } else {
+    loadProducts();
+  }
+
+  async function loadProducts() {
+    const products = await Api.get("/products");
+    const tbody = document.getElementById("product-body");
+    tbody.innerHTML = products
+      .map(
+        (p) => `
+      <tr data-id="${p.id}">
+        <td>${p.barcode}</td>
+        <td>${p.name}</td>
+        <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.price}" id="price-${p.id}" /></td>
+        <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.member_price}" id="member-price-${p.id}" /></td>
+        <td><input class="qty-input" style="width:70px" type="number" min="0" step="1" value="${p.stock_qty}" id="stock-${p.id}" /></td>
+        <td class="row-actions"><button onclick="saveProduct(${p.id})">บันทึก</button></td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function createProduct() {
+    const payload = {
+      barcode: document.getElementById("new-barcode").value.trim(),
+      name: document.getElementById("new-name").value.trim(),
+      unit: document.getElementById("new-unit").value.trim() || "ชิ้น",
+      price: Number(document.getElementById("new-price").value || 0),
+      member_price: Number(document.getElementById("new-member-price").value || 0),
+      stock_qty: Number(document.getElementById("new-stock").value || 0),
+    };
+    if (!payload.barcode || !payload.name) {
+      showMessage("กรุณากรอกบาร์โค้ดและชื่อสินค้า", "error");
+      return;
+    }
+    try {
+      await Api.post("/products", payload);
+      showMessage("เพิ่มสินค้าสำเร็จ", "success");
+      ["new-barcode", "new-name", "new-price", "new-member-price", "new-stock"].forEach(
+        (id) => (document.getElementById(id).value = "")
+      );
+      document.getElementById("new-unit").value = "ชิ้น";
+      loadProducts();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function saveProduct(id) {
+    const payload = {
+      price: Number(document.getElementById(`price-${id}`).value),
+      member_price: Number(document.getElementById(`member-price-${id}`).value),
+      stock_qty: Number(document.getElementById(`stock-${id}`).value),
+    };
+    try {
+      await Api.put(`/products/${id}`, payload);
+      showMessage("บันทึกสำเร็จ", "success");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+</script>

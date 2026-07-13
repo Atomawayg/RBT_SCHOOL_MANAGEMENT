@@ -1,0 +1,38 @@
+<title>เข้าสู่ระบบ — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="login-wrap">
+  <div class="card login-card">
+    <h1>🍡 ระบบขายขนม</h1>
+    <p class="subtitle">โรงเรียนอนุบาลรัตนบัณฑิต</p>
+    <div id="error" class="error-box" style="display:none"></div>
+    <form id="login-form">
+      <label for="username">ชื่อผู้ใช้</label>
+      <input id="username" name="username" autocomplete="username" required />
+      <label for="password">รหัสผ่าน</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required />
+      <button type="submit" style="width:100%">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  document.getElementById("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errorBox = document.getElementById("error");
+    errorBox.style.display = "none";
+
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+
+    try {
+      const data = await Api.post("/auth/login", { username, password });
+      Auth.setSession(data);
+      window.location.href = "/pos.html";
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.style.display = "block";
+    }
+  });
+</script>
