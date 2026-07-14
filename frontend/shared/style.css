@@ -1,14 +1,15 @@
 :root {
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --danger: #dc2626;
-  --success: #16a34a;
-  --bg: #f4f5f7;
+  --primary: #6d28d9;
+  --primary-dark: #5b21b6;
+  --primary-soft: #f5f0ff;
+  --danger: #d6336c;
+  --success: #2f9e5b;
+  --bg: #faf8fd;
   --card-bg: #ffffff;
-  --border: #e2e5eb;
-  --text: #1f2430;
-  --text-muted: #6b7280;
-  font-family: "Segoe UI", "Noto Sans Thai", sans-serif;
+  --border: #e6dff5;
+  --text: #2c2438;
+  --text-muted: #6b6478;
+  font-family: "Noto Sans Thai", "Segoe UI", sans-serif;
 }
 
 * {
@@ -152,9 +153,9 @@ button:disabled {
 }
 
 .error-box {
-  background: #fef2f2;
+  background: #fceef4;
   color: var(--danger);
-  border: 1px solid #fecaca;
+  border: 1px solid #f3c6d8;
   border-radius: 6px;
   padding: 10px 14px;
   margin-bottom: 16px;
@@ -162,9 +163,9 @@ button:disabled {
 }
 
 .success-box {
-  background: #f0fdf4;
+  background: #eaf7ef;
   color: var(--success);
-  border: 1px solid #bbf7d0;
+  border: 1px solid #bfe6cd;
   border-radius: 6px;
   padding: 10px 14px;
   margin-bottom: 16px;
@@ -221,17 +222,17 @@ th {
 }
 
 .pill.wallet {
-  background: #eff6ff;
+  background: var(--primary-soft);
   color: var(--primary);
 }
 
 .pill.cash {
-  background: #f0fdf4;
+  background: #eaf7ef;
   color: var(--success);
 }
 
 .pill.voided {
-  background: #fef2f2;
+  background: #fceef4;
   color: var(--danger);
 }
 
@@ -255,7 +256,8 @@ th {
 }
 
 .balance-display {
-  background: #eff6ff;
+  background: linear-gradient(135deg, var(--primary-soft), #ffffff);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 16px;
   text-align: center;
