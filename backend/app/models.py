@@ -75,6 +75,22 @@ class Student(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
+class Grade(Base):
+    __tablename__ = "grades"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    subject: Mapped[str] = mapped_column(String(100), nullable=False)
+    term: Mapped[str] = mapped_column(String(30), nullable=False)
+    score: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
+    grade_letter: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    recorded_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    student: Mapped["Student"] = relationship()
+
+
 class WalletTransaction(Base):
     __tablename__ = "wallet_transactions"
 

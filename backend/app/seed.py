@@ -1,6 +1,6 @@
 from .auth import hash_password
 from .database import SessionLocal
-from .models import Product, Student, User, UserRole
+from .models import Grade, Product, Student, User, UserRole
 
 
 def run_seed() -> None:
@@ -10,9 +10,10 @@ def run_seed() -> None:
         if db.query(User).count() > 0:
             return
 
+        admin = User(username="admin", password_hash=hash_password("admin1234"), full_name="ผู้ดูแลระบบ", role=UserRole.admin)
         db.add_all(
             [
-                User(username="admin", password_hash=hash_password("admin1234"), full_name="ผู้ดูแลระบบ", role=UserRole.admin),
+                admin,
                 User(username="staff1", password_hash=hash_password("staff1234"), full_name="พนักงานขาย", role=UserRole.staff),
             ]
         )
@@ -27,11 +28,18 @@ def run_seed() -> None:
             ]
         )
 
+        student1 = Student(student_code="10001", full_name="เด็กชายสมชาย ใจดี", class_level="ป.1", class_room="1")
+        student2 = Student(student_code="10002", full_name="เด็กหญิงสมหญิง ขยันเรียน", class_level="ป.2", class_room="2")
+        student3 = Student(student_code="10003", full_name="เด็กชายมานะ พากเพียร", class_level="อ.3", class_room="1")
+        db.add_all([student1, student2, student3])
+
+        db.flush()  # assign ids to admin/students before referencing them in grades
+
         db.add_all(
             [
-                Student(student_code="10001", full_name="เด็กชายสมชาย ใจดี", class_level="ป.1", class_room="1"),
-                Student(student_code="10002", full_name="เด็กหญิงสมหญิง ขยันเรียน", class_level="ป.2", class_room="2"),
-                Student(student_code="10003", full_name="เด็กชายมานะ พากเพียร", class_level="อ.3", class_room="1"),
+                Grade(student_id=student1.id, subject="ภาษาไทย", term="1/2568", score=85, grade_letter="4", recorded_by_user_id=admin.id),
+                Grade(student_id=student1.id, subject="คณิตศาสตร์", term="1/2568", score=78, grade_letter="3.5", recorded_by_user_id=admin.id),
+                Grade(student_id=student2.id, subject="ภาษาไทย", term="1/2568", score=92, grade_letter="4", recorded_by_user_id=admin.id),
             ]
         )
 

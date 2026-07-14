@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
-from .routers import auth, products, sales, students, wallet
+from .routers import auth, grades, products, sales, students, wallet
 from .seed import run_seed
 
 Base.metadata.create_all(bind=engine)
@@ -15,6 +15,7 @@ app = FastAPI(title="Pyc School POS")
 app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(students.router)
+app.include_router(grades.router)
 app.include_router(sales.router)
 app.include_router(wallet.router)
 

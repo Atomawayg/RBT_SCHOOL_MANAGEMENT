@@ -58,6 +58,7 @@ const Api = {
   get: (path) => apiRequest("GET", path),
   post: (path, body) => apiRequest("POST", path, body),
   put: (path, body) => apiRequest("PUT", path, body),
+  del: (path) => apiRequest("DELETE", path),
 };
 
 function renderTopbar(activePage) {
@@ -70,6 +71,7 @@ function renderTopbar(activePage) {
       <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">ขายหน้าร้าน</a>
       <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">เติมเงิน</a>
       ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">จัดการสินค้า</a>` : ""}
+      ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">ทะเบียนนักเรียน</a>` : ""}
     </nav>
     <div class="user-info">
       <span>${Auth.getFullName() || ""} (${Auth.getRole() || ""})</span>

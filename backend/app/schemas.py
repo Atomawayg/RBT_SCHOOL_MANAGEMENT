@@ -51,6 +51,20 @@ class ProductOut(ProductBase):
 
 # --- Students ---
 
+class StudentCreate(BaseModel):
+    student_code: str
+    full_name: str
+    class_level: str
+    class_room: str
+
+
+class StudentUpdate(BaseModel):
+    full_name: str | None = None
+    class_level: str | None = None
+    class_room: str | None = None
+    is_active: bool | None = None
+
+
 class StudentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -59,6 +73,49 @@ class StudentOut(BaseModel):
     full_name: str
     class_level: str
     class_room: str
+    is_active: bool
+
+
+class PromoteRequest(BaseModel):
+    from_class_level: str
+    from_class_room: str
+    to_class_level: str
+    to_class_room: str
+
+
+class PromoteResult(BaseModel):
+    moved_count: int
+
+
+# --- Grades ---
+
+class GradeCreate(BaseModel):
+    subject: str
+    term: str
+    score: float | None = None
+    grade_letter: str | None = None
+    note: str | None = None
+
+
+class GradeUpdate(BaseModel):
+    subject: str | None = None
+    term: str | None = None
+    score: float | None = None
+    grade_letter: str | None = None
+    note: str | None = None
+
+
+class GradeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    student_id: int
+    subject: str
+    term: str
+    score: float | None
+    grade_letter: str | None
+    note: str | None
+    created_at: datetime
 
 
 # --- Wallet ---

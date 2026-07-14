@@ -1,0 +1,254 @@
+<title>ทะเบียนนักเรียน — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container">
+  <div id="message"></div>
+
+  <div class="card">
+    <h3 style="margin-top:0">เพิ่มนักเรียนใหม่</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
+      <div><label>รหัสนักเรียน</label><input id="new-code" /></div>
+      <div><label>ชื่อ-นามสกุล</label><input id="new-name" /></div>
+      <div><label>ชั้น</label><input id="new-level" placeholder="เช่น ป.1" /></div>
+      <div><label>ห้อง</label><input id="new-room" placeholder="เช่น 1" /></div>
+    </div>
+    <button onclick="createStudent()">เพิ่มนักเรียน</button>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">เลื่อนชั้น (ย้ายนักเรียนทั้งห้องไปอีกชั้น/ห้อง)</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
+      <div><label>จากชั้น</label><input id="promote-from-level" placeholder="เช่น ป.1" /></div>
+      <div><label>จากห้อง</label><input id="promote-from-room" placeholder="เช่น 1" /></div>
+      <div><label>ไปชั้น</label><input id="promote-to-level" placeholder="เช่น ป.2" /></div>
+      <div><label>ไปห้อง</label><input id="promote-to-room" placeholder="เช่น 1" /></div>
+    </div>
+    <button class="secondary" onclick="promoteStudents()">ย้ายทั้งหมด</button>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">รายชื่อนักเรียน</h3>
+    <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end;margin-bottom:4px">
+      <div><label>ค้นหา (ชื่อ หรือ รหัส)</label><input id="search-q" oninput="loadStudents()" /></div>
+      <div><label>กรองตามชั้น</label><input id="search-level" oninput="loadStudents()" /></div>
+      <div style="margin-bottom:16px">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin-bottom:0">
+          <input type="checkbox" id="search-inactive" style="width:auto;margin-bottom:0" onchange="loadStudents()" />
+          แสดงที่ปิดใช้งานด้วย
+        </label>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th><th>ห้อง</th><th>สถานะ</th><th></th></tr>
+      </thead>
+      <tbody id="student-body"></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:20px;display:none" id="grades-card">
+    <h3 style="margin-top:0">คะแนน/เกรด — <span id="grades-student-name"></span></h3>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;align-items:end">
+      <div><label>วิชา</label><input id="new-grade-subject" /></div>
+      <div><label>ภาคเรียน</label><input id="new-grade-term" placeholder="เช่น 1/2568" /></div>
+      <div><label>คะแนน</label><input id="new-grade-score" type="number" step="0.01" /></div>
+      <div><label>เกรด</label><input id="new-grade-letter" placeholder="เช่น 4" /></div>
+      <div><label>หมายเหตุ</label><input id="new-grade-note" /></div>
+    </div>
+    <button onclick="addGrade()">เพิ่มคะแนน</button>
+
+    <table style="margin-top:16px">
+      <thead>
+        <tr><th>ภาคเรียน</th><th>วิชา</th><th>คะแนน</th><th>เกรด</th><th>หมายเหตุ</th><th></th></tr>
+      </thead>
+      <tbody id="grades-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("students");
+
+  let selectedStudentId = null;
+
+  if (Auth.getRole() !== "admin") {
+    document.querySelector(".container").innerHTML =
+      '<div class="error-box">หน้านี้สำหรับผู้ดูแลระบบเท่านั้น</div>';
+  } else {
+    loadStudents();
+  }
+
+  async function loadStudents() {
+    const params = new URLSearchParams();
+    const q = document.getElementById("search-q").value.trim();
+    const level = document.getElementById("search-level").value.trim();
+    const includeInactive = document.getElementById("search-inactive").checked;
+    if (q) params.set("q", q);
+    if (level) params.set("class_level", level);
+    if (includeInactive) params.set("include_inactive", "true");
+
+    const students = await Api.get(`/students?${params.toString()}`);
+    const tbody = document.getElementById("student-body");
+    tbody.innerHTML = students
+      .map(
+        (s) => `
+      <tr data-id="${s.id}">
+        <td>${s.student_code}</td>
+        <td><input class="qty-input" style="width:180px" value="${s.full_name}" id="name-${s.id}" /></td>
+        <td><input class="qty-input" style="width:70px" value="${s.class_level}" id="level-${s.id}" /></td>
+        <td><input class="qty-input" style="width:50px" value="${s.class_room}" id="room-${s.id}" /></td>
+        <td>
+          <select class="qty-input" style="width:110px" id="active-${s.id}">
+            <option value="true" ${s.is_active ? "selected" : ""}>ใช้งานอยู่</option>
+            <option value="false" ${!s.is_active ? "selected" : ""}>ปิดใช้งาน</option>
+          </select>
+        </td>
+        <td class="row-actions">
+          <button onclick="saveStudent(${s.id})">บันทึก</button>
+          <button class="secondary" onclick="viewGrades(${s.id}, '${s.full_name.replace(/'/g, "\\'")}')">ดูเกรด</button>
+        </td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function createStudent() {
+    const payload = {
+      student_code: document.getElementById("new-code").value.trim(),
+      full_name: document.getElementById("new-name").value.trim(),
+      class_level: document.getElementById("new-level").value.trim(),
+      class_room: document.getElementById("new-room").value.trim(),
+    };
+    if (!payload.student_code || !payload.full_name || !payload.class_level || !payload.class_room) {
+      showMessage("กรุณากรอกข้อมูลให้ครบทุกช่อง", "error");
+      return;
+    }
+    try {
+      await Api.post("/students", payload);
+      showMessage("เพิ่มนักเรียนสำเร็จ", "success");
+      ["new-code", "new-name", "new-level", "new-room"].forEach((id) => (document.getElementById(id).value = ""));
+      loadStudents();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function saveStudent(id) {
+    const payload = {
+      full_name: document.getElementById(`name-${id}`).value.trim(),
+      class_level: document.getElementById(`level-${id}`).value.trim(),
+      class_room: document.getElementById(`room-${id}`).value.trim(),
+      is_active: document.getElementById(`active-${id}`).value === "true",
+    };
+    try {
+      await Api.put(`/students/id/${id}`, payload);
+      showMessage("บันทึกสำเร็จ", "success");
+      loadStudents();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function promoteStudents() {
+    const payload = {
+      from_class_level: document.getElementById("promote-from-level").value.trim(),
+      from_class_room: document.getElementById("promote-from-room").value.trim(),
+      to_class_level: document.getElementById("promote-to-level").value.trim(),
+      to_class_room: document.getElementById("promote-to-room").value.trim(),
+    };
+    if (Object.values(payload).some((v) => !v)) {
+      showMessage("กรุณากรอกข้อมูลการเลื่อนชั้นให้ครบ", "error");
+      return;
+    }
+    if (
+      !confirm(
+        `ย้ายนักเรียนทั้งหมดจากชั้น ${payload.from_class_level}/${payload.from_class_room} ไปเป็น ${payload.to_class_level}/${payload.to_class_room} ใช่หรือไม่?`
+      )
+    ) {
+      return;
+    }
+    try {
+      const result = await Api.post("/students/promote", payload);
+      showMessage(`ย้ายนักเรียนสำเร็จ ${result.moved_count} คน`, "success");
+      loadStudents();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function viewGrades(studentId, studentName) {
+    selectedStudentId = studentId;
+    document.getElementById("grades-card").style.display = "block";
+    document.getElementById("grades-student-name").textContent = studentName;
+    document.getElementById("grades-card").scrollIntoView({ behavior: "smooth" });
+    await loadGrades();
+  }
+
+  async function loadGrades() {
+    const grades = await Api.get(`/grades/student/${selectedStudentId}`);
+    const tbody = document.getElementById("grades-body");
+    tbody.innerHTML = grades
+      .map(
+        (g) => `
+      <tr>
+        <td>${g.term}</td>
+        <td>${g.subject}</td>
+        <td>${g.score ?? ""}</td>
+        <td>${g.grade_letter ?? ""}</td>
+        <td>${g.note ?? ""}</td>
+        <td class="row-actions"><button class="danger" onclick="deleteGrade(${g.id})">ลบ</button></td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function addGrade() {
+    if (!selectedStudentId) return;
+    const scoreVal = document.getElementById("new-grade-score").value;
+    const payload = {
+      subject: document.getElementById("new-grade-subject").value.trim(),
+      term: document.getElementById("new-grade-term").value.trim(),
+      score: scoreVal === "" ? null : Number(scoreVal),
+      grade_letter: document.getElementById("new-grade-letter").value.trim() || null,
+      note: document.getElementById("new-grade-note").value.trim() || null,
+    };
+    if (!payload.subject || !payload.term) {
+      showMessage("กรุณากรอกวิชาและภาคเรียน", "error");
+      return;
+    }
+    try {
+      await Api.post(`/grades/student/${selectedStudentId}`, payload);
+      showMessage("เพิ่มคะแนนสำเร็จ", "success");
+      ["new-grade-subject", "new-grade-term", "new-grade-score", "new-grade-letter", "new-grade-note"].forEach(
+        (id) => (document.getElementById(id).value = "")
+      );
+      loadGrades();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function deleteGrade(gradeId) {
+    if (!confirm("ลบข้อมูลคะแนนนี้ใช่หรือไม่?")) return;
+    try {
+      await Api.del(`/grades/${gradeId}`);
+      loadGrades();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+</script>
