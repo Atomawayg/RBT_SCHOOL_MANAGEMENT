@@ -14,9 +14,12 @@
       <div><label>ถึงวันที่</label><input id="date-to" type="date" /></div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
-      <button onclick="exportReport('sales')">ดาวน์โหลดรายงานยอดขาย</button>
-      <button onclick="exportReport('wallet')">ดาวน์โหลดรายงานเติมเงิน</button>
-      <button onclick="exportReport('receipts')">ดาวน์โหลดรายงานใบเสร็จ</button>
+      <button onclick="exportReport('sales')">ดาวน์โหลดรายงานยอดขาย (Excel)</button>
+      <button class="secondary" onclick="printReport('sales')">พิมพ์/PDF</button>
+      <button onclick="exportReport('wallet')">ดาวน์โหลดรายงานเติมเงิน (Excel)</button>
+      <button class="secondary" onclick="printReport('wallet')">พิมพ์/PDF</button>
+      <button onclick="exportReport('receipts')">ดาวน์โหลดรายงานใบเสร็จ (Excel)</button>
+      <button class="secondary" onclick="printReport('receipts')">พิมพ์/PDF</button>
     </div>
   </div>
 
@@ -59,6 +62,15 @@
     } catch (err) {
       showMessage(err.message, "error");
     }
+  }
+
+  function printReport(kind) {
+    const dateFrom = document.getElementById("date-from").value;
+    const dateTo = document.getElementById("date-to").value;
+    const params = new URLSearchParams({ type: kind });
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    window.open(`/reports-print.html?${params.toString()}`, "_blank");
   }
 
   async function importStudents() {

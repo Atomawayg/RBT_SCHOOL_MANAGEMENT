@@ -1,0 +1,104 @@
+<title>ใบรายงานผลการเรียน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/shared/style.css" />
+<style>
+  body { background: #fff; }
+  .card-wrap { max-width: 700px; margin: 24px auto; padding: 0 16px; }
+  .card-header { text-align: center; margin-bottom: 20px; }
+  .card-header h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .card-header p { margin: 2px 0; color: var(--text-muted); font-size: 0.9rem; }
+  .card-meta { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 16px; }
+  .grade-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  .grade-table th, .grade-table td { border: 1px solid var(--border); padding: 8px; font-size: 0.9rem; }
+  .grade-table th { background: #f4f5f7; }
+  .summary-row { display: flex; gap: 32px; margin-bottom: 20px; }
+  .summary-row .box { text-align: center; }
+  .summary-row .box .value { font-size: 1.6rem; font-weight: 800; color: var(--primary); }
+  .card-signatures { display: flex; justify-content: space-between; margin-top: 60px; font-size: 0.9rem; text-align: center; }
+  .card-signatures div { width: 45%; border-top: 1px solid var(--text); padding-top: 6px; }
+  .no-print { margin-bottom: 16px; }
+  @media print {
+    .no-print { display: none; }
+  }
+</style>
+
+<div class="card-wrap">
+  <div class="no-print">
+    <button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="secondary" onclick="window.close()">ปิด</button>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  load();
+
+  async function load() {
+    const params = new URLSearchParams(window.location.search);
+    const studentId = params.get("student_id");
+    const code = params.get("code");
+    const box = document.getElementById("content");
+    if (!studentId || !code) {
+      box.innerHTML = '<div class="error-box">ไม่พบข้อมูลนักเรียน</div>';
+      return;
+    }
+    try {
+      const [student, grades, summary] = await Promise.all([
+        Api.get(`/students/${encodeURIComponent(code)}`),
+        Api.get(`/grades/student/${studentId}`),
+        Api.get(`/grades/student/${studentId}/summary`),
+      ]);
+
+      box.innerHTML = `
+        <div class="card-header">
+          <h1>ใบรายงานผลการเรียน</h1>
+          <p>โรงเรียนอนุบาลรัตนบัณฑิต</p>
+        </div>
+        <div class="card-meta">
+          <div>
+            <div>ชื่อนักเรียน: <strong>${student.full_name}</strong></div>
+            <div>รหัสนักเรียน: ${student.student_code}</div>
+          </div>
+          <div style="text-align:right">
+            <div>ชั้น: ${student.class_level}/${student.class_room}</div>
+            <div>ผู้ปกครอง: ${student.guardian_name || "-"}</div>
+          </div>
+        </div>
+        <table class="grade-table">
+          <thead><tr><th>ภาคเรียน</th><th>วิชา</th><th>คะแนน</th><th>เกรด</th><th>หมายเหตุ</th></tr></thead>
+          <tbody>
+            ${
+              grades.length
+                ? grades
+                    .map(
+                      (g) =>
+                        `<tr><td>${g.term}</td><td>${g.subject}</td><td>${g.score ?? "-"}</td><td>${g.grade_letter ?? "-"}</td><td>${g.note ?? ""}</td></tr>`
+                    )
+                    .join("")
+                : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">ยังไม่มีข้อมูลคะแนน</td></tr>'
+            }
+          </tbody>
+        </table>
+        <div class="summary-row">
+          <div class="box">
+            <div style="color:var(--text-muted);font-size:0.85rem">คะแนนเฉลี่ยรวม</div>
+            <div class="value">${summary.overall_average_score ?? "-"}</div>
+          </div>
+          <div class="box">
+            <div style="color:var(--text-muted);font-size:0.85rem">เกรดเฉลี่ยรวม</div>
+            <div class="value">${summary.overall_average_grade_point ?? "-"}</div>
+          </div>
+        </div>
+        <div class="card-signatures">
+          <div>ครูประจำชั้น</div>
+          <div>ผู้ปกครอง</div>
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+</script>

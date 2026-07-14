@@ -311,7 +311,7 @@
         <td>${new Date(r.created_at).toLocaleString("th-TH")}</td>
         <td>${r.student.full_name}</td>
         <td>${formatMoney(r.total)}</td>
-        <td><span class="pill ${r.status === "voided" ? "voided" : "cash"}">${r.status === "voided" ? "ยกเลิกแล้ว" : "ออกแล้ว"}</span></td>
+        <td><span class="pill ${r.status === "voided" ? "voided" : "cash"}" ${r.void_reason ? `title="เหตุผล: ${r.void_reason}"` : ""}>${r.status === "voided" ? "ยกเลิกแล้ว" : "ออกแล้ว"}</span></td>
         <td class="row-actions">
           <a href="/receipt-print.html?id=${r.id}" target="_blank"><button class="secondary">พิมพ์</button></a>
           ${r.status === "issued" ? `<button class="danger" onclick="voidReceipt(${r.id})">ยกเลิก</button>` : ""}
@@ -322,9 +322,14 @@
   }
 
   async function voidReceipt(id) {
-    if (!confirm("ยกเลิกใบเสร็จนี้ใช่หรือไม่?")) return;
+    const reason = window.prompt("ระบุเหตุผลที่ยกเลิกใบเสร็จนี้:");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      showMessage("กรุณาระบุเหตุผลที่ยกเลิกใบเสร็จ", "error");
+      return;
+    }
     try {
-      await Api.post(`/finance/receipts/${id}/void`, {});
+      await Api.post(`/finance/receipts/${id}/void`, { reason });
       loadReceipts();
     } catch (err) {
       showMessage(err.message, "error");

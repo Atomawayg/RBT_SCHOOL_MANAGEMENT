@@ -28,6 +28,29 @@
       <tbody id="history-body"></tbody>
     </table>
   </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">ค้นหาประวัติธุรกรรมย้อนหลัง</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end">
+      <div><label>จากวันที่</label><input id="search-date-from" type="date" /></div>
+      <div><label>ถึงวันที่</label><input id="search-date-to" type="date" /></div>
+      <div>
+        <label>ประเภท</label>
+        <select id="search-type">
+          <option value="">ทุกประเภท</option>
+          <option value="topup">เติมเงิน</option>
+          <option value="purchase">ซื้อสินค้า</option>
+          <option value="refund">คืนเงิน (ยกเลิกรายการ)</option>
+          <option value="adjustment">ปรับยอด</option>
+        </select>
+      </div>
+    </div>
+    <button class="secondary" onclick="searchHistory()">ค้นหา</button>
+    <table style="margin-top:16px">
+      <thead><tr><th>วันที่</th><th>ประเภท</th><th>จำนวน</th><th>คงเหลือหลังทำรายการ</th><th>อ้างอิง</th></tr></thead>
+      <tbody id="search-history-body"></tbody>
+    </table>
+  </div>
 </div>
 
 <script src="/shared/api.js"></script>
@@ -104,6 +127,41 @@
       document.getElementById("amount").value = "";
       renderHistory(wallet.recent_transactions);
       showMessage(`เติมเงินสำเร็จ ${formatMoney(amount)} บาท`, "success");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function searchHistory() {
+    if (!currentStudent) {
+      showMessage("กรุณาระบุรหัสนักเรียนก่อน", "error");
+      return;
+    }
+    const params = new URLSearchParams();
+    const dateFrom = document.getElementById("search-date-from").value;
+    const dateTo = document.getElementById("search-date-to").value;
+    const txnType = document.getElementById("search-type").value;
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    if (txnType) params.set("txn_type", txnType);
+
+    try {
+      const transactions = await Api.get(`/wallet/${encodeURIComponent(currentStudent.code)}/history?${params.toString()}`);
+      const tbody = document.getElementById("search-history-body");
+      tbody.innerHTML = transactions.length
+        ? transactions
+            .map(
+              (t) => `
+        <tr>
+          <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
+          <td>${TXN_LABEL[t.type] || t.type}</td>
+          <td>${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
+          <td>${formatMoney(t.balance_after)}</td>
+          <td>${t.reference_no || "-"}</td>
+        </tr>`
+            )
+            .join("")
+        : '<tr><td colspan="5" style="color:var(--text-muted)">ไม่พบรายการ</td></tr>';
     } catch (err) {
       showMessage(err.message, "error");
     }

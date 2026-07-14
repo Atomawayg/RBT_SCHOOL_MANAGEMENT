@@ -12,6 +12,7 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
       <div><label>บาร์โค้ด</label><input id="new-barcode" /></div>
       <div><label>ชื่อสินค้า</label><input id="new-name" /></div>
+      <div><label>หมวดหมู่</label><input id="new-category" placeholder="เช่น เครื่องดื่ม" /></div>
       <div><label>หน่วย</label><input id="new-unit" value="ชิ้น" /></div>
       <div><label>ราคา</label><input id="new-price" type="number" min="0" step="0.01" /></div>
       <div><label>ราคาสมาชิก (จ่ายด้วยเงินในบัญชี)</label><input id="new-member-price" type="number" min="0" step="0.01" /></div>
@@ -24,9 +25,13 @@
   <div class="card" style="margin-top:20px">
     <h3 style="margin-top:0">รายการสินค้าทั้งหมด</h3>
     <p style="color:var(--text-muted);font-size:0.85rem;margin-top:0">แถวสีแดงหมายถึงสินค้าใกล้หมด (คงเหลือ ≤ ค่าแจ้งเตือน)</p>
+    <label>กรองตามหมวดหมู่</label>
+    <select id="category-filter" onchange="renderProducts()" style="max-width:220px">
+      <option value="">ทุกหมวดหมู่</option>
+    </select>
     <table>
       <thead>
-        <tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>ราคา</th><th>ราคาสมาชิก</th><th>คงเหลือ</th><th>แจ้งเตือนเมื่อต่ำกว่า</th><th></th></tr>
+        <tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>หมวดหมู่</th><th>ราคา</th><th>ราคาสมาชิก</th><th>คงเหลือ</th><th>แจ้งเตือนเมื่อต่ำกว่า</th><th></th></tr>
       </thead>
       <tbody id="product-body"></tbody>
     </table>
@@ -45,8 +50,26 @@
     loadProducts();
   }
 
+  let allProducts = [];
+
   async function loadProducts() {
-    const products = await Api.get("/products");
+    allProducts = await Api.get("/products");
+    populateCategoryFilter();
+    renderProducts();
+  }
+
+  function populateCategoryFilter() {
+    const select = document.getElementById("category-filter");
+    const current = select.value;
+    const categories = [...new Set(allProducts.map((p) => p.category).filter(Boolean))].sort();
+    select.innerHTML =
+      '<option value="">ทุกหมวดหมู่</option>' + categories.map((c) => `<option value="${c}">${c}</option>`).join("");
+    select.value = current;
+  }
+
+  function renderProducts() {
+    const filter = document.getElementById("category-filter").value;
+    const products = filter ? allProducts.filter((p) => p.category === filter) : allProducts;
     const tbody = document.getElementById("product-body");
     tbody.innerHTML = products
       .map(
@@ -54,6 +77,7 @@
       <tr data-id="${p.id}" style="${p.stock_qty <= p.low_stock_threshold ? "background:#fef2f2" : ""}">
         <td>${p.barcode}</td>
         <td>${p.name}${p.stock_qty <= p.low_stock_threshold ? ' <span class="pill voided">ใกล้หมด</span>' : ""}</td>
+        <td><input class="qty-input" style="width:100px" value="${p.category ?? ""}" id="category-${p.id}" /></td>
         <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.price}" id="price-${p.id}" /></td>
         <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.member_price}" id="member-price-${p.id}" /></td>
         <td><input class="qty-input" style="width:70px" type="number" min="0" step="1" value="${p.stock_qty}" id="stock-${p.id}" /></td>
@@ -68,6 +92,7 @@
     const payload = {
       barcode: document.getElementById("new-barcode").value.trim(),
       name: document.getElementById("new-name").value.trim(),
+      category: document.getElementById("new-category").value.trim() || null,
       unit: document.getElementById("new-unit").value.trim() || "ชิ้น",
       price: Number(document.getElementById("new-price").value || 0),
       member_price: Number(document.getElementById("new-member-price").value || 0),
@@ -81,7 +106,7 @@
     try {
       await Api.post("/products", payload);
       showMessage("เพิ่มสินค้าสำเร็จ", "success");
-      ["new-barcode", "new-name", "new-price", "new-member-price", "new-stock"].forEach(
+      ["new-barcode", "new-name", "new-category", "new-price", "new-member-price", "new-stock"].forEach(
         (id) => (document.getElementById(id).value = "")
       );
       document.getElementById("new-unit").value = "ชิ้น";
@@ -94,6 +119,7 @@
 
   async function saveProduct(id) {
     const payload = {
+      category: document.getElementById(`category-${id}`).value.trim() || null,
       price: Number(document.getElementById(`price-${id}`).value),
       member_price: Number(document.getElementById(`member-price-${id}`).value),
       stock_qty: Number(document.getElementById(`stock-${id}`).value),
@@ -102,6 +128,7 @@
     try {
       await Api.put(`/products/${id}`, payload);
       showMessage("บันทึกสำเร็จ", "success");
+      loadProducts();
     } catch (err) {
       showMessage(err.message, "error");
     }

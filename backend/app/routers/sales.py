@@ -113,7 +113,15 @@ def create_sale(
 
 
 @router.post("/{sale_id}/void", response_model=schemas.SaleOut)
-def void_sale(sale_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def void_sale(
+    sale_id: int,
+    payload: schemas.VoidRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not payload.reason.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="กรุณาระบุเหตุผลที่ยกเลิกรายการ")
+
     sale = db.get(Sale, sale_id)
     if sale is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบรายการขายนี้")
@@ -130,6 +138,8 @@ def void_sale(sale_id: int, db: Session = Depends(get_db), current_user: User = 
         )
 
     sale.status = SaleStatus.voided
+    sale.void_reason = payload.reason.strip()
+    sale.voided_by_user_id = current_user.id
     db.commit()
     db.refresh(sale)
     return sale

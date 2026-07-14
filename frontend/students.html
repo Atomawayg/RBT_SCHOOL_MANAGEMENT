@@ -45,7 +45,7 @@
     </div>
     <table>
       <thead>
-        <tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th><th>ห้อง</th><th>ผู้ปกครอง</th><th>เบอร์ติดต่อ</th><th>สถานะ</th><th></th></tr>
+        <tr><th>รูป</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th><th>ห้อง</th><th>ผู้ปกครอง</th><th>เบอร์ติดต่อ</th><th>สถานะ</th><th></th></tr>
       </thead>
       <tbody id="student-body"></tbody>
     </table>
@@ -53,6 +53,7 @@
 
   <div class="card" style="margin-top:20px;display:none" id="grades-card">
     <h3 style="margin-top:0">คะแนน/เกรด — <span id="grades-student-name"></span></h3>
+    <button class="secondary" onclick="printReportCard()">พิมพ์ใบรายงานผลการเรียน</button>
 
     <div id="grades-summary" style="margin-bottom:16px"></div>
 
@@ -80,6 +81,7 @@
   renderTopbar("students");
 
   let selectedStudentId = null;
+  let selectedStudentCode = null;
 
   if (Auth.getRole() !== "admin") {
     document.querySelector(".container").innerHTML =
@@ -103,6 +105,12 @@
       .map(
         (s) => `
       <tr data-id="${s.id}">
+        <td>
+          <img src="${s.photo_filename ? `/uploads/students/${s.photo_filename}` : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Crect width='36' height='36' fill='%23e2e5eb'/%3E%3C/svg%3E"}"
+               style="width:36px;height:36px;object-fit:cover;border-radius:6px;cursor:pointer" title="คลิกเพื่ออัปโหลดรูป"
+               onclick="document.getElementById('photo-input-${s.id}').click()" />
+          <input type="file" accept="image/jpeg,image/png,image/webp" id="photo-input-${s.id}" style="display:none" onchange="uploadPhoto(${s.id}, this.files[0])" />
+        </td>
         <td>${s.student_code}</td>
         <td><input class="qty-input" style="width:180px" value="${s.full_name}" id="name-${s.id}" /></td>
         <td><input class="qty-input" style="width:70px" value="${s.class_level}" id="level-${s.id}" /></td>
@@ -117,7 +125,7 @@
         </td>
         <td class="row-actions">
           <button onclick="saveStudent(${s.id})">บันทึก</button>
-          <button class="secondary" onclick="viewGrades(${s.id}, '${s.full_name.replace(/'/g, "\\'")}')">ดูเกรด</button>
+          <button class="secondary" onclick="viewGrades(${s.id}, '${s.student_code}', '${s.full_name.replace(/'/g, "\\'")}')">ดูเกรด</button>
         </td>
       </tr>`
       )
@@ -167,6 +175,21 @@
     }
   }
 
+  async function uploadPhoto(id, file) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showMessage("ไฟล์รูปภาพต้องมีขนาดไม่เกิน 2MB", "error");
+      return;
+    }
+    try {
+      await Api.uploadFile(`/students/${id}/photo`, file);
+      showMessage("อัปโหลดรูปสำเร็จ", "success");
+      loadStudents();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
   async function promoteStudents() {
     const payload = {
       from_class_level: document.getElementById("promote-from-level").value.trim(),
@@ -194,12 +217,18 @@
     }
   }
 
-  async function viewGrades(studentId, studentName) {
+  async function viewGrades(studentId, studentCode, studentName) {
     selectedStudentId = studentId;
+    selectedStudentCode = studentCode;
     document.getElementById("grades-card").style.display = "block";
     document.getElementById("grades-student-name").textContent = studentName;
     document.getElementById("grades-card").scrollIntoView({ behavior: "smooth" });
     await loadGrades();
+  }
+
+  function printReportCard() {
+    if (!selectedStudentId || !selectedStudentCode) return;
+    window.open(`/report-card-print.html?student_id=${selectedStudentId}&code=${encodeURIComponent(selectedStudentCode)}`, "_blank");
   }
 
   async function loadGrades() {

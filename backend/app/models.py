@@ -61,6 +61,7 @@ class Product(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     barcode: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
+    category: Mapped[str | None] = mapped_column(String(50), nullable=True)
     unit: Mapped[str] = mapped_column(String(30), nullable=False, default="ชิ้น")
     price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     member_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
@@ -81,6 +82,7 @@ class Student(Base):
     class_room: Mapped[str] = mapped_column(String(10), nullable=False)
     guardian_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     guardian_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    photo_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
@@ -129,6 +131,8 @@ class Sale(Base):
     change_amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     status: Mapped[SaleStatus] = mapped_column(Enum(SaleStatus), nullable=False, default=SaleStatus.completed)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    void_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    voided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
     items: Mapped[list["SaleItem"]] = relationship(back_populates="sale", cascade="all, delete-orphan")
     student: Mapped["Student | None"] = relationship()
@@ -189,6 +193,8 @@ class Receipt(Base):
     total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     status: Mapped[ReceiptStatus] = mapped_column(Enum(ReceiptStatus), nullable=False, default=ReceiptStatus.issued)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    void_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    voided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
     student: Mapped["Student"] = relationship()
     term: Mapped["Term | None"] = relationship()

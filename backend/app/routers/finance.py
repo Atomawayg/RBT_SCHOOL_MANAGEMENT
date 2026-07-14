@@ -208,9 +208,13 @@ def create_receipt(
 @router.post("/receipts/{receipt_id}/void", response_model=schemas.ReceiptOut)
 def void_receipt(
     receipt_id: int,
+    payload: schemas.VoidRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(UserRole.admin)),
 ):
+    if not payload.reason.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="กรุณาระบุเหตุผลที่ยกเลิกใบเสร็จ")
+
     receipt = db.get(Receipt, receipt_id)
     if receipt is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบใบเสร็จนี้")
@@ -218,6 +222,8 @@ def void_receipt(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ใบเสร็จนี้ถูกยกเลิกไปแล้ว")
 
     receipt.status = ReceiptStatus.voided
+    receipt.void_reason = payload.reason.strip()
+    receipt.voided_by_user_id = current_user.id
     db.commit()
     db.refresh(receipt)
     return receipt

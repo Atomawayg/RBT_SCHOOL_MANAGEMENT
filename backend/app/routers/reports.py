@@ -91,13 +91,7 @@ def dashboard(db: Session = Depends(get_db), current_user: User = Depends(requir
     )
 
 
-@router.get("/sales.xlsx")
-def export_sales(
-    date_from: date | None = None,
-    date_to: date | None = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(UserRole.admin)),
-):
+def _sales_report(db: Session, date_from: date | None, date_to: date | None) -> tuple[list[str], list[list]]:
     start, end = _date_range(date_from, date_to)
     sales = (
         db.query(Sale)
@@ -118,17 +112,12 @@ def export_sales(
         for s in sales
     ]
     headers = ["เลขที่ใบเสร็จ", "วันที่เวลา", "นักเรียน", "วิธีชำระ", "ยอดก่อนรวม", "ยอดรวม", "สถานะ"]
-    return _excel_response(headers, rows, "รายงานยอดขาย.xlsx")
+    return headers, rows
 
 
-@router.get("/wallet.xlsx")
-def export_wallet(
-    date_from: date | None = None,
-    date_to: date | None = None,
-    student_code: str | None = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(UserRole.admin)),
-):
+def _wallet_report(
+    db: Session, date_from: date | None, date_to: date | None, student_code: str | None
+) -> tuple[list[str], list[list]]:
     start, end = _date_range(date_from, date_to)
     query = db.query(WalletTransaction).filter(
         WalletTransaction.created_at >= start, WalletTransaction.created_at < end
@@ -150,16 +139,10 @@ def export_wallet(
         for t in txns
     ]
     headers = ["วันที่เวลา", "รหัสนักเรียน", "ชื่อนักเรียน", "ประเภท", "จำนวนเงิน", "คงเหลือหลังทำรายการ", "เลขที่อ้างอิง"]
-    return _excel_response(headers, rows, "รายงานเติมเงิน.xlsx")
+    return headers, rows
 
 
-@router.get("/receipts.xlsx")
-def export_receipts(
-    date_from: date | None = None,
-    date_to: date | None = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(UserRole.admin)),
-):
+def _receipts_report(db: Session, date_from: date | None, date_to: date | None) -> tuple[list[str], list[list]]:
     start, end = _date_range(date_from, date_to)
     receipts = (
         db.query(Receipt)
@@ -180,7 +163,75 @@ def export_receipts(
         for r in receipts
     ]
     headers = ["เลขที่ใบเสร็จ", "วันที่เวลา", "รหัสนักเรียน", "ชื่อนักเรียน", "ภาคเรียน", "ยอดรวม", "สถานะ"]
+    return headers, rows
+
+
+@router.get("/sales.xlsx")
+def export_sales(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _sales_report(db, date_from, date_to)
+    return _excel_response(headers, rows, "รายงานยอดขาย.xlsx")
+
+
+@router.get("/sales.json", response_model=schemas.TableReportOut)
+def view_sales(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _sales_report(db, date_from, date_to)
+    return schemas.TableReportOut(title="รายงานยอดขาย", headers=headers, rows=rows)
+
+
+@router.get("/wallet.xlsx")
+def export_wallet(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    student_code: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _wallet_report(db, date_from, date_to, student_code)
+    return _excel_response(headers, rows, "รายงานเติมเงิน.xlsx")
+
+
+@router.get("/wallet.json", response_model=schemas.TableReportOut)
+def view_wallet(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    student_code: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _wallet_report(db, date_from, date_to, student_code)
+    return schemas.TableReportOut(title="รายงานเติมเงิน", headers=headers, rows=rows)
+
+
+@router.get("/receipts.xlsx")
+def export_receipts(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _receipts_report(db, date_from, date_to)
     return _excel_response(headers, rows, "รายงานใบเสร็จ.xlsx")
+
+
+@router.get("/receipts.json", response_model=schemas.TableReportOut)
+def view_receipts(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    headers, rows = _receipts_report(db, date_from, date_to)
+    return schemas.TableReportOut(title="รายงานใบเสร็จ", headers=headers, rows=rows)
 
 
 @router.post("/students/import", response_model=schemas.StudentImportResult)

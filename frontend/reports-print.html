@@ -1,0 +1,73 @@
+<title>พิมพ์รายงาน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/shared/style.css" />
+<style>
+  body { background: #fff; }
+  .report-wrap { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  .report-header { text-align: center; margin-bottom: 20px; }
+  .report-header h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .report-header p { margin: 2px 0; color: var(--text-muted); font-size: 0.9rem; }
+  .report-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  .report-table th, .report-table td { border: 1px solid var(--border); padding: 6px 8px; font-size: 0.85rem; }
+  .report-table th { background: #f4f5f7; }
+  .no-print { margin-bottom: 16px; }
+  @media print {
+    .no-print { display: none; }
+  }
+</style>
+
+<div class="report-wrap">
+  <div class="no-print">
+    <button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="secondary" onclick="window.close()">ปิด</button>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  load();
+
+  async function load() {
+    const params = new URLSearchParams(window.location.search);
+    const type = params.get("type");
+    const box = document.getElementById("content");
+    if (!type) {
+      box.innerHTML = '<div class="error-box">ไม่ระบุประเภทรายงาน</div>';
+      return;
+    }
+    const query = new URLSearchParams();
+    ["date_from", "date_to", "student_code"].forEach((key) => {
+      const value = params.get(key);
+      if (value) query.set(key, value);
+    });
+    try {
+      const report = await Api.get(`/reports/${type}.json?${query.toString()}`);
+      const dateFrom = params.get("date_from");
+      const dateTo = params.get("date_to");
+      box.innerHTML = `
+        <div class="report-header">
+          <h1>${report.title}</h1>
+          <p>โรงเรียนอนุบาลรัตนบัณฑิต</p>
+          <p>${dateFrom || dateTo ? `ช่วงวันที่: ${dateFrom || "-"} ถึง ${dateTo || "-"}` : "ทุกช่วงเวลา"}</p>
+        </div>
+        <table class="report-table">
+          <thead><tr>${report.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+          <tbody>
+            ${
+              report.rows.length
+                ? report.rows
+                    .map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`)
+                    .join("")
+                : `<tr><td colspan="${report.headers.length}" style="text-align:center;color:var(--text-muted)">ไม่มีข้อมูล</td></tr>`
+            }
+          </tbody>
+        </table>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+</script>

@@ -1,3 +1,5 @@
+from datetime import date, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,32 @@ def get_balance(student_code: str, db: Session = Depends(get_db), current_user: 
         .all()
     )
     return schemas.WalletBalanceOut(student=student, balance=balance, recent_transactions=recent)
+
+
+@router.get("/{student_code}/history", response_model=list[schemas.WalletTransactionOut])
+def get_history(
+    student_code: str,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    txn_type: WalletTxnType | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    student = db.query(Student).filter(Student.student_code == student_code).first()
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียนรหัสนี้")
+
+    query = db.query(WalletTransaction).filter(WalletTransaction.student_id == student.id)
+    if date_from:
+        query = query.filter(WalletTransaction.created_at >= datetime.combine(date_from, datetime.min.time()))
+    if date_to:
+        query = query.filter(
+            WalletTransaction.created_at < datetime.combine(date_to, datetime.min.time()) + timedelta(days=1)
+        )
+    if txn_type:
+        query = query.filter(WalletTransaction.type == txn_type)
+
+    return query.order_by(WalletTransaction.created_at.desc()).limit(200).all()
 
 
 @router.post("/topup", response_model=schemas.WalletBalanceOut)

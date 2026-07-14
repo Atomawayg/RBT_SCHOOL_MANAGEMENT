@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -8,6 +11,12 @@ from ..database import get_db
 from ..models import Student, User, UserRole
 
 router = APIRouter(prefix="/students", tags=["students"])
+
+UPLOADS_STUDENTS_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "students"
+UPLOADS_STUDENTS_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_PHOTO_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+MAX_PHOTO_SIZE = 2 * 1024 * 1024  # 2 MB
 
 
 @router.get("", response_model=list[schemas.StudentOut])
@@ -69,6 +78,39 @@ def update_student(
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(student, field, value)
 
+    db.commit()
+    db.refresh(student)
+    return student
+
+
+@router.post("/{student_id}/photo", response_model=schemas.StudentOut)
+async def upload_photo(
+    student_id: int,
+    file: UploadFile,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    student = db.get(Student, student_id)
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียน")
+
+    ext = ALLOWED_PHOTO_TYPES.get(file.content_type)
+    if ext is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG หรือ WEBP เท่านั้น"
+        )
+
+    content = await file.read()
+    if len(content) > MAX_PHOTO_SIZE:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ไฟล์รูปภาพต้องมีขนาดไม่เกิน 2MB")
+
+    if student.photo_filename:
+        (UPLOADS_STUDENTS_DIR / student.photo_filename).unlink(missing_ok=True)
+
+    filename = f"{student_id}_{uuid.uuid4().hex}.{ext}"
+    (UPLOADS_STUDENTS_DIR / filename).write_bytes(content)
+
+    student.photo_filename = filename
     db.commit()
     db.refresh(student)
     return student

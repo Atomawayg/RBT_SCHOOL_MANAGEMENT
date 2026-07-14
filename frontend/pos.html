@@ -14,6 +14,9 @@
       <input id="barcode" placeholder="เช่น 8850001000019" autofocus />
 
       <h3 style="margin-top:0">รายการสินค้า</h3>
+      <select id="category-filter" onchange="renderProductList()" style="max-width:220px">
+        <option value="">ทุกหมวดหมู่</option>
+      </select>
       <table>
         <thead>
           <tr><th>สินค้า</th><th>ราคา</th><th>คงเหลือ</th><th></th></tr>
@@ -80,8 +83,18 @@
 
   async function loadProducts() {
     products = await Api.get("/products");
+    const select = document.getElementById("category-filter");
+    const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
+    select.innerHTML =
+      '<option value="">ทุกหมวดหมู่</option>' + categories.map((c) => `<option value="${c}">${c}</option>`).join("");
+    renderProductList();
+  }
+
+  function renderProductList() {
+    const filter = document.getElementById("category-filter").value;
+    const filtered = filter ? products.filter((p) => p.category === filter) : products;
     const tbody = document.getElementById("product-list");
-    tbody.innerHTML = products
+    tbody.innerHTML = filtered
       .map(
         (p) => `
       <tr>
@@ -243,7 +256,7 @@
         <td>${new Date(s.created_at).toLocaleString("th-TH")}</td>
         <td>${formatMoney(s.total)}</td>
         <td><span class="pill ${s.payment_method}">${s.payment_method === "cash" ? "เงินสด" : "เงินในบัญชี"}</span></td>
-        <td><span class="pill ${s.status === "voided" ? "voided" : "cash"}">${s.status === "voided" ? "ยกเลิกแล้ว" : "สำเร็จ"}</span></td>
+        <td><span class="pill ${s.status === "voided" ? "voided" : "cash"}" ${s.void_reason ? `title="เหตุผล: ${s.void_reason}"` : ""}>${s.status === "voided" ? "ยกเลิกแล้ว" : "สำเร็จ"}</span></td>
         <td class="row-actions">${
           s.status === "voided" ? "" : `<button class="danger" onclick="voidSale(${s.id})">ยกเลิก</button>`
         }</td>
@@ -253,9 +266,14 @@
   }
 
   async function voidSale(id) {
-    if (!confirm("ยืนยันยกเลิกรายการขายนี้?")) return;
+    const reason = window.prompt("ระบุเหตุผลที่ยกเลิกรายการนี้:");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      showMessage("กรุณาระบุเหตุผลที่ยกเลิกรายการ", "error");
+      return;
+    }
     try {
-      await Api.post(`/sales/${id}/void`, {});
+      await Api.post(`/sales/${id}/void`, { reason });
       showMessage("ยกเลิกรายการเรียบร้อย", "success");
       loadProducts();
       loadRecentSales();

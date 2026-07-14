@@ -55,6 +55,7 @@ class UserOut(BaseModel):
 class ProductBase(BaseModel):
     barcode: str
     name: str
+    category: str | None = None
     unit: str = "ชิ้น"
     price: float
     member_price: float
@@ -68,6 +69,7 @@ class ProductCreate(ProductBase):
 
 class ProductUpdate(BaseModel):
     name: str | None = None
+    category: str | None = None
     price: float | None = None
     member_price: float | None = None
     stock_qty: int | None = None
@@ -112,6 +114,7 @@ class StudentOut(BaseModel):
     class_room: str
     guardian_name: str | None = None
     guardian_phone: str | None = None
+    photo_filename: str | None = None
     is_active: bool
 
 
@@ -207,6 +210,10 @@ class SaleCreateRequest(BaseModel):
     received_amount: float = 0
 
 
+class VoidRequest(BaseModel):
+    reason: str
+
+
 class SaleItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -230,6 +237,7 @@ class SaleOut(BaseModel):
     change_amount: float
     status: SaleStatus
     created_at: datetime
+    void_reason: str | None = None
     items: list[SaleItemOut]
 
 
@@ -318,6 +326,7 @@ class ReceiptOut(BaseModel):
     total: float
     status: ReceiptStatus
     created_at: datetime
+    void_reason: str | None = None
     items: list[ReceiptItemOut]
     student: StudentOut
 
@@ -333,6 +342,12 @@ class StudentImportResult(BaseModel):
 class TopProductOut(BaseModel):
     product_name: str
     qty_sold: int
+
+
+class TableReportOut(BaseModel):
+    title: str
+    headers: list[str]
+    rows: list[list]
 
 
 class DashboardOut(BaseModel):
