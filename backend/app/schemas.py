@@ -17,6 +17,37 @@ class Token(BaseModel):
     token_type: str = "bearer"
     role: UserRole
     full_name: str
+    user_id: int
+
+
+# --- Users ---
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    full_name: str
+    role: UserRole = UserRole.staff
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = None
+    role: UserRole | None = None
+    is_active: bool | None = None
+
+
+class PasswordResetRequest(BaseModel):
+    new_password: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    full_name: str
+    role: UserRole
+    is_active: bool
+    created_at: datetime
 
 
 # --- Products ---
