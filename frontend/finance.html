@@ -1,0 +1,341 @@
+<title>การเงิน/ใบเสร็จ — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container">
+  <div id="message"></div>
+
+  <div class="card">
+    <h3 style="margin-top:0">ออกใบเสร็จ</h3>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end">
+      <div><label>รหัสนักเรียน</label><input id="rc-student-code" onchange="lookupStudent()" /></div>
+      <div><label>ภาคเรียน (ถ้ามี)</label><select id="rc-term"></select></div>
+      <div><label>วันที่เริ่มคิดค่าใช้จ่าย (สำหรับคำนวณตามจำนวนวัน)</label><input id="rc-from-date" type="date" /></div>
+    </div>
+    <div id="rc-student-info"></div>
+    <button class="secondary" onclick="calcDays()">คำนวณจำนวนวันคงเหลือในภาคเรียนที่เลือก</button>
+    <div id="rc-days-result" style="margin-top:10px"></div>
+
+    <table style="margin-top:16px">
+      <thead>
+        <tr><th>ประเภทค่าใช้จ่าย</th><th>ราคา/หน่วย</th><th>จำนวน</th><th>รวม</th><th></th></tr>
+      </thead>
+      <tbody id="rc-lines-body"></tbody>
+    </table>
+    <button class="secondary" onclick="addLine()">+ เพิ่มรายการ</button>
+
+    <div class="cart-total-row"><span>ยอดรวม</span><span id="rc-total">0.00 บาท</span></div>
+    <button style="width:100%" onclick="submitReceipt()">ออกใบเสร็จ</button>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">ภาคเรียน</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
+      <div><label>ชื่อภาคเรียน</label><input id="new-term-name" placeholder="เช่น 1/2568" /></div>
+      <div><label>วันเริ่มต้น</label><input id="new-term-start" type="date" /></div>
+      <div><label>วันสิ้นสุด</label><input id="new-term-end" type="date" /></div>
+    </div>
+    <button onclick="createTerm()">เพิ่มภาคเรียน</button>
+
+    <table style="margin-top:16px">
+      <thead><tr><th>ชื่อภาคเรียน</th><th>เริ่มต้น</th><th>สิ้นสุด</th><th>สถานะ</th></tr></thead>
+      <tbody id="terms-body"></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">ประเภทค่าใช้จ่าย</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
+      <div><label>ชื่อรายการ</label><input id="new-fee-name" /></div>
+      <div><label>ราคา/หน่วย (บาท)</label><input id="new-fee-price" type="number" min="0" step="0.01" /></div>
+      <div>
+        <label style="display:inline-flex;align-items:center;gap:6px">
+          <input type="checkbox" id="new-fee-per-day" style="width:auto;margin-bottom:0" />
+          คิดตามจำนวนวัน
+        </label>
+      </div>
+    </div>
+    <button onclick="createFeeType()">เพิ่มประเภทค่าใช้จ่าย</button>
+
+    <table style="margin-top:16px">
+      <thead><tr><th>ชื่อรายการ</th><th>ราคา/หน่วย</th><th>คิดตามวัน</th></tr></thead>
+      <tbody id="fee-types-body"></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 style="margin-top:0">ใบเสร็จล่าสุด</h3>
+    <table>
+      <thead><tr><th>เลขที่ใบเสร็จ</th><th>วันที่</th><th>นักเรียน</th><th>ยอดรวม</th><th>สถานะ</th><th></th></tr></thead>
+      <tbody id="receipts-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("finance");
+
+  if (Auth.getRole() !== "admin") {
+    document.querySelector(".container").innerHTML =
+      '<div class="error-box">หน้านี้สำหรับผู้ดูแลระบบเท่านั้น</div>';
+    throw new Error("stop");
+  }
+
+  let feeTypes = [];
+  let terms = [];
+  let receiptLines = [];
+  let lastCalculatedDays = null;
+  let lookedUpStudent = null;
+
+  init();
+
+  async function init() {
+    await Promise.all([loadFeeTypes(), loadTerms()]);
+    addLine();
+    loadReceipts();
+    document.getElementById("rc-from-date").valueAsDate = new Date();
+  }
+
+  // --- Student lookup ---
+  async function lookupStudent() {
+    const code = document.getElementById("rc-student-code").value.trim();
+    lookedUpStudent = null;
+    const infoBox = document.getElementById("rc-student-info");
+    if (!code) {
+      infoBox.innerHTML = "";
+      return;
+    }
+    try {
+      const student = await Api.get(`/students/${encodeURIComponent(code)}`);
+      lookedUpStudent = student;
+      infoBox.innerHTML = `<div class="success-box">${student.full_name} (${student.class_level}/${student.class_room})</div>`;
+    } catch (err) {
+      infoBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+
+  // --- Terms ---
+  async function loadTerms() {
+    terms = await Api.get("/finance/terms");
+    const select = document.getElementById("rc-term");
+    select.innerHTML =
+      '<option value="">— ไม่ระบุ —</option>' +
+      terms.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+
+    document.getElementById("terms-body").innerHTML = terms
+      .map(
+        (t) => `
+      <tr>
+        <td>${t.name}</td>
+        <td>${t.start_date}</td>
+        <td>${t.end_date}</td>
+        <td>${t.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน"}</td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function createTerm() {
+    const payload = {
+      name: document.getElementById("new-term-name").value.trim(),
+      start_date: document.getElementById("new-term-start").value,
+      end_date: document.getElementById("new-term-end").value,
+    };
+    if (!payload.name || !payload.start_date || !payload.end_date) {
+      showMessage("กรุณากรอกข้อมูลภาคเรียนให้ครบ", "error");
+      return;
+    }
+    try {
+      await Api.post("/finance/terms", payload);
+      showMessage("เพิ่มภาคเรียนสำเร็จ", "success");
+      ["new-term-name", "new-term-start", "new-term-end"].forEach((id) => (document.getElementById(id).value = ""));
+      loadTerms();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function calcDays() {
+    const termId = document.getElementById("rc-term").value;
+    const fromDate = document.getElementById("rc-from-date").value;
+    const resultBox = document.getElementById("rc-days-result");
+    if (!termId) {
+      showMessage("กรุณาเลือกภาคเรียนก่อน", "error");
+      return;
+    }
+    try {
+      const params = fromDate ? `?from_date=${fromDate}` : "";
+      const result = await Api.get(`/finance/terms/${termId}/days${params}`);
+      lastCalculatedDays = result.days_from_date_to_end;
+      resultBox.innerHTML = `<div class="success-box">ภาคเรียนนี้มีทั้งหมด ${result.total_days} วัน — คงเหลือจากวันที่ระบุ ${result.days_from_date_to_end} วัน</div>`;
+      renderLines();
+    } catch (err) {
+      resultBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+
+  // --- Fee types ---
+  async function loadFeeTypes() {
+    feeTypes = await Api.get("/finance/fee-types");
+    document.getElementById("fee-types-body").innerHTML = feeTypes
+      .map(
+        (f) => `
+      <tr>
+        <td>${f.name}</td>
+        <td>${formatMoney(f.unit_price)}</td>
+        <td>${f.is_per_day ? "ใช่" : "ไม่ใช่"}</td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function createFeeType() {
+    const payload = {
+      name: document.getElementById("new-fee-name").value.trim(),
+      unit_price: Number(document.getElementById("new-fee-price").value || 0),
+      is_per_day: document.getElementById("new-fee-per-day").checked,
+    };
+    if (!payload.name || payload.unit_price <= 0) {
+      showMessage("กรุณากรอกชื่อรายการและราคาให้ถูกต้อง", "error");
+      return;
+    }
+    try {
+      await Api.post("/finance/fee-types", payload);
+      showMessage("เพิ่มประเภทค่าใช้จ่ายสำเร็จ", "success");
+      document.getElementById("new-fee-name").value = "";
+      document.getElementById("new-fee-price").value = "";
+      document.getElementById("new-fee-per-day").checked = false;
+      await loadFeeTypes();
+      renderLines();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  // --- Receipt line items ---
+  function addLine() {
+    if (feeTypes.length === 0) {
+      showMessage("กรุณาเพิ่มประเภทค่าใช้จ่ายก่อน", "error");
+      return;
+    }
+    receiptLines.push({ fee_type_id: feeTypes[0].id, qty_days: 1 });
+    renderLines();
+  }
+
+  function removeLine(index) {
+    receiptLines.splice(index, 1);
+    renderLines();
+  }
+
+  function updateLine(index, field, value) {
+    receiptLines[index][field] = field === "qty_days" ? Number(value) : Number(value);
+    renderLines();
+  }
+
+  function useCalculatedDays(index) {
+    if (lastCalculatedDays == null) return;
+    receiptLines[index].qty_days = lastCalculatedDays;
+    renderLines();
+  }
+
+  function renderLines() {
+    const tbody = document.getElementById("rc-lines-body");
+    let total = 0;
+    tbody.innerHTML = receiptLines
+      .map((line, index) => {
+        const feeType = feeTypes.find((f) => f.id === line.fee_type_id) || feeTypes[0];
+        const lineTotal = (feeType ? Number(feeType.unit_price) : 0) * line.qty_days;
+        total += lineTotal;
+        return `
+      <tr>
+        <td>
+          <select class="qty-input" style="width:170px" onchange="updateLine(${index}, 'fee_type_id', this.value)">
+            ${feeTypes
+              .map((f) => `<option value="${f.id}" ${f.id === line.fee_type_id ? "selected" : ""}>${f.name}</option>`)
+              .join("")}
+          </select>
+        </td>
+        <td>${feeType ? formatMoney(feeType.unit_price) : "-"}</td>
+        <td>
+          <input class="qty-input" style="width:60px" type="number" min="1" step="1" value="${line.qty_days}"
+                 onchange="updateLine(${index}, 'qty_days', this.value)" />
+          ${feeType && feeType.is_per_day && lastCalculatedDays != null ? `<button class="secondary" style="padding:2px 8px;font-size:0.78rem" onclick="useCalculatedDays(${index})">ใช้ ${lastCalculatedDays} วัน</button>` : ""}
+        </td>
+        <td>${formatMoney(lineTotal)}</td>
+        <td class="row-actions"><button class="danger" onclick="removeLine(${index})">ลบ</button></td>
+      </tr>`;
+      })
+      .join("");
+    document.getElementById("rc-total").textContent = `${formatMoney(total)} บาท`;
+  }
+
+  async function submitReceipt() {
+    if (!lookedUpStudent) {
+      showMessage("กรุณาระบุรหัสนักเรียนที่ถูกต้องก่อน", "error");
+      return;
+    }
+    if (receiptLines.length === 0) {
+      showMessage("กรุณาเพิ่มรายการค่าใช้จ่ายอย่างน้อย 1 รายการ", "error");
+      return;
+    }
+    const payload = {
+      student_code: lookedUpStudent.student_code,
+      term_id: document.getElementById("rc-term").value ? Number(document.getElementById("rc-term").value) : null,
+      items: receiptLines.map((l) => ({ fee_type_id: l.fee_type_id, qty_days: l.qty_days })),
+    };
+    try {
+      const receipt = await Api.post("/finance/receipts", payload);
+      showMessage(`ออกใบเสร็จสำเร็จ เลขที่ ${receipt.receipt_no}`, "success");
+      receiptLines = [];
+      addLine();
+      loadReceipts();
+      window.open(`/receipt-print.html?id=${receipt.id}`, "_blank");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  // --- Recent receipts ---
+  async function loadReceipts() {
+    const receipts = await Api.get("/finance/receipts");
+    document.getElementById("receipts-body").innerHTML = receipts
+      .map(
+        (r) => `
+      <tr>
+        <td>${r.receipt_no}</td>
+        <td>${new Date(r.created_at).toLocaleString("th-TH")}</td>
+        <td>${r.student.full_name}</td>
+        <td>${formatMoney(r.total)}</td>
+        <td><span class="pill ${r.status === "voided" ? "voided" : "cash"}">${r.status === "voided" ? "ยกเลิกแล้ว" : "ออกแล้ว"}</span></td>
+        <td class="row-actions">
+          <a href="/receipt-print.html?id=${r.id}" target="_blank"><button class="secondary">พิมพ์</button></a>
+          ${r.status === "issued" ? `<button class="danger" onclick="voidReceipt(${r.id})">ยกเลิก</button>` : ""}
+        </td>
+      </tr>`
+      )
+      .join("");
+  }
+
+  async function voidReceipt(id) {
+    if (!confirm("ยกเลิกใบเสร็จนี้ใช่หรือไม่?")) return;
+    try {
+      await Api.post(`/finance/receipts/${id}/void`, {});
+      loadReceipts();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+</script>

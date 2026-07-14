@@ -1,6 +1,8 @@
+from datetime import date
+
 from .auth import hash_password
 from .database import SessionLocal
-from .models import Grade, Product, Student, User, UserRole
+from .models import FeeType, Grade, Product, Student, Term, User, UserRole
 
 
 def run_seed() -> None:
@@ -40,6 +42,21 @@ def run_seed() -> None:
                 Grade(student_id=student1.id, subject="ภาษาไทย", term="1/2568", score=85, grade_letter="4", recorded_by_user_id=admin.id),
                 Grade(student_id=student1.id, subject="คณิตศาสตร์", term="1/2568", score=78, grade_letter="3.5", recorded_by_user_id=admin.id),
                 Grade(student_id=student2.id, subject="ภาษาไทย", term="1/2568", score=92, grade_letter="4", recorded_by_user_id=admin.id),
+            ]
+        )
+
+        db.add_all(
+            [
+                Term(name="1/2568", start_date=date(2025, 5, 16), end_date=date(2025, 10, 10)),
+                Term(name="2/2568", start_date=date(2025, 11, 1), end_date=date(2026, 3, 31)),
+            ]
+        )
+
+        db.add_all(
+            [
+                FeeType(name="ค่าอาหารกลางวัน", unit_price=25, is_per_day=True),
+                FeeType(name="ค่าเทอม", unit_price=3500, is_per_day=False),
+                FeeType(name="ค่าประกันอุบัติเหตุ", unit_price=150, is_per_day=False),
             ]
         )
 

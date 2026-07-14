@@ -54,11 +54,69 @@ async function apiRequest(method, path, body) {
   return data;
 }
 
+async function apiDownload(path, fallbackFilename) {
+  const token = Auth.getToken();
+  const res = await fetch(path, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401) {
+    Auth.clearSession();
+    window.location.href = "/login.html";
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || `เกิดข้อผิดพลาด (${res.status})`);
+  }
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  const plainMatch = disposition.match(/filename="?([^"]+)"?/);
+  const filename = utf8Match
+    ? decodeURIComponent(utf8Match[1])
+    : plainMatch
+      ? plainMatch[1]
+      : fallbackFilename;
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function apiUploadFile(path, file) {
+  const headers = {};
+  const token = Auth.getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(path, { method: "POST", headers, body: formData });
+  if (res.status === 401) {
+    Auth.clearSession();
+    window.location.href = "/login.html";
+    throw new Error("Unauthorized");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = data.detail || `เกิดข้อผิดพลาด (${res.status})`;
+    throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+  }
+  return data;
+}
+
 const Api = {
   get: (path) => apiRequest("GET", path),
   post: (path, body) => apiRequest("POST", path, body),
   put: (path, body) => apiRequest("PUT", path, body),
   del: (path) => apiRequest("DELETE", path),
+  download: (path, fallbackFilename) => apiDownload(path, fallbackFilename),
+  uploadFile: (path, file) => apiUploadFile(path, file),
 };
 
 function renderTopbar(activePage) {
@@ -72,6 +130,8 @@ function renderTopbar(activePage) {
       <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">เติมเงิน</a>
       ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">จัดการสินค้า</a>` : ""}
       ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">ทะเบียนนักเรียน</a>` : ""}
+      ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">การเงิน/ใบเสร็จ</a>` : ""}
+      ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">รายงาน</a>` : ""}
     </nav>
     <div class="user-info">
       <span>${Auth.getFullName() || ""} (${Auth.getRole() || ""})</span>

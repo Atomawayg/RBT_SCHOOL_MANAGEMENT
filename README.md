@@ -1,8 +1,9 @@
 # ระบบขายขนม (POS) โรงเรียนอนุบาลรัตนบัณฑิต — เวอร์ชันใหม่
 
-เว็บแอปทดแทนระบบเดิม (VB6 desktop, `Pyc8007xx64-009-Server.Exe`) — ตอนนี้มี
-Phase 1 (เข้าสู่ระบบ, ขายหน้าร้าน (POS), เติมเงินเข้าบัญชีนักเรียน) และ
-Phase 2 (ทะเบียนนักเรียน + คะแนน/เกรด)
+เว็บแอปทดแทนระบบเดิม (VB6 desktop, `Pyc8007xx64-009-Server.Exe`) — ตอนนี้มีครบ
+ทั้ง 3 ระยะ: Phase 1 (เข้าสู่ระบบ, ขายหน้าร้าน (POS), เติมเงินเข้าบัญชีนักเรียน),
+Phase 2 (ทะเบียนนักเรียน + คะแนน/เกรด), Phase 3 (การเงิน/ใบเสร็จ + รายงาน/
+นำเข้า-ส่งออกข้อมูล)
 
 ## โครงสร้างโปรเจกต์
 
@@ -11,14 +12,17 @@ backend/    Python + FastAPI + SQLAlchemy
   app/
     main.py        จุดเริ่มต้นแอป (สร้างตาราง + seed ข้อมูลตัวอย่าง + mount frontend)
     database.py     ตั้งค่าเชื่อมต่อฐานข้อมูล (แก้ DATABASE_URL ที่นี่เมื่อสลับเป็น PostgreSQL)
-    models.py        โครงสร้างตาราง (users, products, students, grades, wallet_transactions, sales, sale_items)
+    models.py        โครงสร้างตาราง (users, products, students, grades, wallet_transactions,
+                     sales, sale_items, terms, fee_types, receipts, receipt_items)
     schemas.py         รูปแบบข้อมูลรับ-ส่ง API
     auth.py              รหัสผ่าน (bcrypt) + JWT + ตรวจสิทธิ์ตาม role
     services.py            ตรรกะยอดเงินในบัญชีนักเรียน (ledger แบบ append-only)
     seed.py                  ข้อมูลตัวอย่างสำหรับทดสอบ (สร้างอัตโนมัติเมื่อฐานข้อมูลว่าง)
-    routers/                  API แยกตามระบบงาน (auth, products, students, grades, sales, wallet)
+    routers/                  API แยกตามระบบงาน (auth, products, students, grades, sales,
+                              wallet, finance, reports)
 frontend/   HTML/CSS/JS ธรรมดา ไม่ต้อง build
-  login.html, pos.html, topup.html, products.html, students.html
+  login.html, pos.html, topup.html, products.html, students.html,
+  finance.html, reports.html, receipt-print.html
   shared/api.js (fetch helper + auth), shared/style.css
 ```
 
@@ -47,6 +51,20 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 หน้า "ทะเบียนนักเรียน" (`/students.html`, เฉพาะ `admin`) ใช้เพิ่ม/แก้ไข/ค้นหา
 นักเรียน, เลื่อนชั้นทั้งห้องในคลิกเดียว, และเพิ่ม/ลบคะแนน-เกรดรายวิชาต่อคน
 
+หน้า "การเงิน/ใบเสร็จ" (`/finance.html`, เฉพาะ `admin`) ใช้กำหนดภาคเรียนและ
+ประเภทค่าใช้จ่าย, ออกใบเสร็จให้นักเรียน (คำนวณค่าใช้จ่ายแบบรายวันได้โดยอิง
+จำนวนวันคงเหลือในภาคเรียน), พิมพ์/บันทึกใบเสร็จเป็น PDF ผ่านฟังก์ชันพิมพ์ของ
+เบราว์เซอร์ที่ `/receipt-print.html`, และยกเลิกใบเสร็จ — **หมายเหตุ: เลขที่ใบเสร็จ
+ตอนนี้เป็นเลขรันต่อเนื่องแบบชั่วคราว ("00001/2568") ยังไม่ตรงกับแบบฟอร์ม
+ราชการ บก.20 จริง เพราะยังไม่ได้รับตัวอย่างแบบฟอร์มจากอาจารย์ผู้พัฒนาระบบเดิม
+ต้องปรับรูปแบบเลขที่ใบเสร็จใน `backend/app/routers/finance.py`
+(ฟังก์ชัน `_generate_receipt_no`) เมื่อได้ตัวอย่างจริงมาแล้ว**
+
+หน้า "รายงาน" (`/reports.html`, เฉพาะ `admin`) ใช้ส่งออกรายงานยอดขาย/เติมเงิน/
+ใบเสร็จเป็นไฟล์ Excel ตามช่วงวันที่ และนำเข้ารายชื่อนักเรียนจากไฟล์ Excel
+(แถวแรกเป็นหัวตาราง, คอลัมน์เรียง รหัสนักเรียน / ชื่อ-นามสกุล / ชั้น / ห้อง —
+ถ้ารหัสซ้ำกับที่มีอยู่แล้วจะอัปเดตแทนการเพิ่มซ้ำ)
+
 ## ขั้นตอนถัดไปเมื่อได้ข้อมูลจริงจากเครื่อง server
 
 1. เปลี่ยน `DATABASE_URL` ใน `backend/app/database.py` เป็น PostgreSQL จริง
@@ -58,7 +76,11 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 - ระยะ 1 (เสร็จแล้ว): เข้าสู่ระบบ + POS + เติมเงิน
 - ระยะ 2 (เสร็จแล้ว): ทะเบียนนักเรียน (เพิ่ม/แก้ไข/ค้นหา/เลื่อนชั้น) + คะแนน/เกรด
-- ระยะ 3: การเงิน/ใบเสร็จ + รายงาน/นำเข้า-ส่งออกข้อมูล
+- ระยะ 3 (เสร็จแล้ว): การเงิน/ใบเสร็จ (ภาคเรียน, ประเภทค่าใช้จ่าย, ออก/พิมพ์/
+  ยกเลิกใบเสร็จ) + รายงาน (ส่งออก Excel, นำเข้ารายชื่อนักเรียนจาก Excel)
+
+ครบทั้ง 3 ระยะตามสโคปที่ตกลงกันแล้ว — งานที่เหลือคือเชื่อมข้อมูลจริงจากโรงเรียน
+แทนข้อมูลตัวอย่าง (ดูหัวข้อถัดไป) และปรับเลขที่ใบเสร็จให้ตรงแบบฟอร์ม บก.20 จริง
 
 รายละเอียดขอบเขตงานและการวิเคราะห์ระบบเดิม อยู่ที่
 `Pyc_School_Project/READ ME.DOC` และ `Pyc_School_Project/03_Documentation/สโคป-MVP-ระบบใหม่.docx`

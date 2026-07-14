@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from .models import PaymentMethod, SaleStatus, UserRole, WalletTxnType
+from .models import PaymentMethod, ReceiptStatus, SaleStatus, UserRole, WalletTxnType
 
 
 # --- Auth ---
@@ -180,3 +180,100 @@ class SaleOut(BaseModel):
     status: SaleStatus
     created_at: datetime
     items: list[SaleItemOut]
+
+
+# --- Finance: terms, fee types, receipts ---
+
+class TermCreate(BaseModel):
+    name: str
+    start_date: date
+    end_date: date
+
+
+class TermUpdate(BaseModel):
+    name: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    is_active: bool | None = None
+
+
+class TermOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    start_date: date
+    end_date: date
+    is_active: bool
+
+
+class TermDaysOut(BaseModel):
+    total_days: int
+    days_from_date_to_end: int
+
+
+class FeeTypeCreate(BaseModel):
+    name: str
+    unit_price: float
+    is_per_day: bool = False
+
+
+class FeeTypeUpdate(BaseModel):
+    name: str | None = None
+    unit_price: float | None = None
+    is_per_day: bool | None = None
+    is_active: bool | None = None
+
+
+class FeeTypeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    unit_price: float
+    is_per_day: bool
+    is_active: bool
+
+
+class ReceiptItemIn(BaseModel):
+    fee_type_id: int
+    qty_days: int = 1
+
+
+class ReceiptCreateRequest(BaseModel):
+    student_code: str
+    term_id: int | None = None
+    items: list[ReceiptItemIn]
+
+
+class ReceiptItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    fee_type_id: int
+    description: str
+    qty_days: int
+    unit_price: float
+    line_total: float
+
+
+class ReceiptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    receipt_no: str
+    student_id: int
+    term_id: int | None
+    total: float
+    status: ReceiptStatus
+    created_at: datetime
+    items: list[ReceiptItemOut]
+    student: StudentOut
+
+
+# --- Reports / import ---
+
+class StudentImportResult(BaseModel):
+    created: int
+    updated: int
+    errors: list[str]

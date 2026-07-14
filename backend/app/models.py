@@ -1,8 +1,9 @@
 import enum
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -35,6 +36,11 @@ class WalletTxnType(str, enum.Enum):
     purchase = "purchase"
     refund = "refund"
     adjustment = "adjustment"
+
+
+class ReceiptStatus(str, enum.Enum):
+    issued = "issued"
+    voided = "voided"
 
 
 class User(Base):
@@ -137,3 +143,65 @@ class SaleItem(Base):
 
     sale: Mapped["Sale"] = relationship(back_populates="items")
     product: Mapped["Product"] = relationship()
+
+
+class Term(Base):
+    """ภาคเรียน — used to compute prorated per-day fees (e.g. a student joining mid-term)."""
+
+    __tablename__ = "terms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class FeeType(Base):
+    """ประเภทค่าใช้จ่าย — a billable fee/charge category (tuition, lunch, activity, ...)."""
+
+    __tablename__ = "fee_types"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    unit_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    is_per_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class Receipt(Base):
+    """ใบเสร็จรับเงิน (ค่าใช้จ่าย) — separate from POS `Sale` receipts.
+
+    receipt_no is a placeholder sequential format ("00001/2568") until the
+    school's actual บก.20 book/running-number scheme is confirmed — see README.
+    """
+
+    __tablename__ = "receipts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    receipt_no: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    term_id: Mapped[int | None] = mapped_column(ForeignKey("terms.id"), nullable=True)
+    issued_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    status: Mapped[ReceiptStatus] = mapped_column(Enum(ReceiptStatus), nullable=False, default=ReceiptStatus.issued)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    student: Mapped["Student"] = relationship()
+    term: Mapped["Term | None"] = relationship()
+    items: Mapped[list["ReceiptItem"]] = relationship(back_populates="receipt", cascade="all, delete-orphan")
+
+
+class ReceiptItem(Base):
+    __tablename__ = "receipt_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id"), nullable=False, index=True)
+    fee_type_id: Mapped[int] = mapped_column(ForeignKey("fee_types.id"), nullable=False)
+    description: Mapped[str] = mapped_column(String(150), nullable=False)
+    qty_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    unit_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    line_total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+
+    receipt: Mapped["Receipt"] = relationship(back_populates="items")
+    fee_type: Mapped["FeeType"] = relationship()

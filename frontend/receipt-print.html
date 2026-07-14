@@ -1,0 +1,82 @@
+<title>ใบเสร็จรับเงิน — ระบบขายขนม</title>
+<link rel="stylesheet" href="/shared/style.css" />
+<style>
+  body { background: #fff; }
+  .receipt-wrap { max-width: 620px; margin: 24px auto; padding: 0 16px; }
+  .receipt-header { text-align: center; margin-bottom: 20px; }
+  .receipt-header h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .receipt-header p { margin: 2px 0; color: var(--text-muted); font-size: 0.9rem; }
+  .receipt-meta { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 16px; }
+  .receipt-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  .receipt-table th, .receipt-table td { border: 1px solid var(--border); padding: 8px; font-size: 0.9rem; }
+  .receipt-table th { background: #f4f5f7; }
+  .receipt-total-row td { font-weight: 700; }
+  .receipt-signatures { display: flex; justify-content: space-between; margin-top: 60px; font-size: 0.9rem; text-align: center; }
+  .receipt-signatures div { width: 45%; border-top: 1px solid var(--text); padding-top: 6px; }
+  .no-print { margin-bottom: 16px; }
+  @media print {
+    .no-print { display: none; }
+  }
+</style>
+
+<div class="receipt-wrap">
+  <div class="no-print">
+    <button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="secondary" onclick="window.close()">ปิด</button>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  load();
+
+  async function load() {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const box = document.getElementById("content");
+    if (!id) {
+      box.innerHTML = '<div class="error-box">ไม่พบเลขที่ใบเสร็จ</div>';
+      return;
+    }
+    try {
+      const r = await Api.get(`/finance/receipts/${id}`);
+      box.innerHTML = `
+        <div class="receipt-header">
+          <h1>ใบเสร็จรับเงิน</h1>
+          <p>โรงเรียนอนุบาลรัตนบัณฑิต</p>
+          ${r.status === "voided" ? '<p style="color:var(--danger);font-weight:700">** ยกเลิกแล้ว **</p>' : ""}
+        </div>
+        <div class="receipt-meta">
+          <div>
+            <div>เลขที่ใบเสร็จ: <strong>${r.receipt_no}</strong></div>
+            <div>วันที่: ${new Date(r.created_at).toLocaleDateString("th-TH")}</div>
+          </div>
+          <div style="text-align:right">
+            <div>ชื่อนักเรียน: <strong>${r.student.full_name}</strong></div>
+            <div>ชั้น: ${r.student.class_level}/${r.student.class_room} (รหัส ${r.student.student_code})</div>
+          </div>
+        </div>
+        <table class="receipt-table">
+          <thead><tr><th>รายการ</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>รวม</th></tr></thead>
+          <tbody>
+            ${r.items
+              .map(
+                (i) => `<tr><td>${i.description}</td><td>${i.qty_days}</td><td>${formatMoney(i.unit_price)}</td><td>${formatMoney(i.line_total)}</td></tr>`
+              )
+              .join("")}
+            <tr class="receipt-total-row"><td colspan="3">ยอดรวมทั้งสิ้น</td><td>${formatMoney(r.total)} บาท</td></tr>
+          </tbody>
+        </table>
+        <div class="receipt-signatures">
+          <div>ผู้รับเงิน</div>
+          <div>ผู้ปกครอง/ผู้ชำระเงิน</div>
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+</script>
