@@ -1,0 +1,98 @@
+<title>แดชบอร์ด — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/shared/style.css" />
+
+<div class="topbar" id="topbar"></div>
+
+<div class="container">
+  <div id="message"></div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px">
+    <div class="card">
+      <div style="color:var(--text-muted);font-size:0.85rem">ยอดขายวันนี้ (รวม)</div>
+      <div style="font-size:1.8rem;font-weight:800;color:var(--primary)" id="stat-total">-</div>
+    </div>
+    <div class="card">
+      <div style="color:var(--text-muted);font-size:0.85rem">เงินสด</div>
+      <div style="font-size:1.8rem;font-weight:800" id="stat-cash">-</div>
+    </div>
+    <div class="card">
+      <div style="color:var(--text-muted);font-size:0.85rem">เงินในบัญชีนักเรียน</div>
+      <div style="font-size:1.8rem;font-weight:800" id="stat-wallet">-</div>
+    </div>
+    <div class="card">
+      <div style="color:var(--text-muted);font-size:0.85rem">จำนวนบิลวันนี้</div>
+      <div style="font-size:1.8rem;font-weight:800" id="stat-count">-</div>
+    </div>
+    <div class="card">
+      <div style="color:var(--text-muted);font-size:0.85rem">นักเรียนที่ใช้งานอยู่</div>
+      <div style="font-size:1.8rem;font-weight:800" id="stat-students">-</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h3 style="margin-top:0">สินค้าขายดี (30 วันล่าสุด)</h3>
+    <table>
+      <thead><tr><th>สินค้า</th><th>จำนวนที่ขายได้</th></tr></thead>
+      <tbody id="top-products-body"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">สินค้าใกล้หมด</h3>
+    <table>
+      <thead><tr><th>สินค้า</th><th>คงเหลือ</th><th>แจ้งเตือนเมื่อต่ำกว่า</th></tr></thead>
+      <tbody id="low-stock-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  renderTopbar("dashboard");
+
+  if (Auth.getRole() !== "admin") {
+    document.querySelector(".container").innerHTML =
+      '<div class="error-box">หน้านี้สำหรับผู้ดูแลระบบเท่านั้น</div>';
+  } else {
+    loadDashboard();
+  }
+
+  async function loadDashboard() {
+    try {
+      const data = await Api.get("/reports/dashboard");
+      document.getElementById("stat-total").textContent = formatMoney(data.today_total) + " บาท";
+      document.getElementById("stat-cash").textContent = formatMoney(data.today_cash_total) + " บาท";
+      document.getElementById("stat-wallet").textContent = formatMoney(data.today_wallet_total) + " บาท";
+      document.getElementById("stat-count").textContent = data.today_sales_count;
+      document.getElementById("stat-students").textContent = data.active_students_count;
+
+      const topBody = document.getElementById("top-products-body");
+      topBody.innerHTML = data.top_products.length
+        ? data.top_products.map((p) => `<tr><td>${p.product_name}</td><td>${p.qty_sold}</td></tr>`).join("")
+        : '<tr><td colspan="2" style="color:var(--text-muted)">ยังไม่มีข้อมูลการขาย</td></tr>';
+
+      const lowStockBody = document.getElementById("low-stock-body");
+      lowStockBody.innerHTML = data.low_stock_products.length
+        ? data.low_stock_products
+            .map(
+              (p) =>
+                `<tr><td>${p.name}</td><td>${p.stock_qty}</td><td>${p.low_stock_threshold}</td></tr>`
+            )
+            .join("")
+        : '<tr><td colspan="3" style="color:var(--text-muted)">ไม่มีสินค้าใกล้หมด</td></tr>';
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function showMessage(text, type) {
+    const box = document.getElementById("message");
+    if (!text) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
+  }
+</script>

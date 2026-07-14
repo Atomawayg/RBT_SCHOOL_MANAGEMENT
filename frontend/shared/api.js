@@ -29,12 +29,29 @@ const Auth = {
   },
 };
 
+async function fetchOrThrow(path, options) {
+  try {
+    return await fetch(path, options);
+  } catch {
+    throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต/เซิร์ฟเวอร์แล้วลองใหม่อีกครั้ง");
+  }
+}
+
+function friendlyErrorMessage(data, status) {
+  const detail = data.detail;
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบฟิลด์ที่กรอก";
+  }
+  return `เกิดข้อผิดพลาด (${status})`;
+}
+
 async function apiRequest(method, path, body) {
   const headers = { "Content-Type": "application/json" };
   const token = Auth.getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(path, {
+  const res = await fetchOrThrow(path, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -48,15 +65,14 @@ async function apiRequest(method, path, body) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = data.detail || `เกิดข้อผิดพลาด (${res.status})`;
-    throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+    throw new Error(friendlyErrorMessage(data, res.status));
   }
   return data;
 }
 
 async function apiDownload(path, fallbackFilename) {
   const token = Auth.getToken();
-  const res = await fetch(path, {
+  const res = await fetchOrThrow(path, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (res.status === 401) {
@@ -66,7 +82,7 @@ async function apiDownload(path, fallbackFilename) {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.detail || `เกิดข้อผิดพลาด (${res.status})`);
+    throw new Error(friendlyErrorMessage(data, res.status));
   }
   const disposition = res.headers.get("Content-Disposition") || "";
   const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
@@ -96,7 +112,7 @@ async function apiUploadFile(path, file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(path, { method: "POST", headers, body: formData });
+  const res = await fetchOrThrow(path, { method: "POST", headers, body: formData });
   if (res.status === 401) {
     Auth.clearSession();
     window.location.href = "/login.html";
@@ -104,8 +120,7 @@ async function apiUploadFile(path, file) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = data.detail || `เกิดข้อผิดพลาด (${res.status})`;
-    throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+    throw new Error(friendlyErrorMessage(data, res.status));
   }
   return data;
 }
@@ -126,6 +141,7 @@ function renderTopbar(activePage) {
   el.innerHTML = `
     <div class="brand">🍡 ระบบขายขนม</div>
     <nav>
+      ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">แดชบอร์ด</a>` : ""}
       <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">ขายหน้าร้าน</a>
       <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">เติมเงิน</a>
       ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">จัดการสินค้า</a>` : ""}

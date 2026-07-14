@@ -10,7 +10,7 @@ from starlette.responses import StreamingResponse
 from .. import schemas
 from ..auth import require_role
 from ..database import get_db
-from ..models import Receipt, Sale, Student, User, UserRole, WalletTransaction
+from ..models import PaymentMethod, Product, Receipt, Sale, SaleItem, SaleStatus, Student, User, UserRole, WalletTransaction
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -40,6 +40,55 @@ def _date_range(date_from: date | None, date_to: date | None) -> tuple[datetime,
     start = datetime.combine(date_from, datetime.min.time()) if date_from else datetime.min
     end = datetime.combine(date_to, datetime.min.time()) + timedelta(days=1) if date_to else datetime.max
     return start, end
+
+
+@router.get("/dashboard", response_model=schemas.DashboardOut)
+def dashboard(db: Session = Depends(get_db), current_user: User = Depends(require_role(UserRole.admin))):
+    today_start = datetime.combine(date.today(), datetime.min.time())
+    today_end = today_start + timedelta(days=1)
+
+    today_sales = (
+        db.query(Sale)
+        .filter(Sale.created_at >= today_start, Sale.created_at < today_end, Sale.status == SaleStatus.completed)
+        .all()
+    )
+    cash_total = sum(float(s.total) for s in today_sales if s.payment_method == PaymentMethod.cash)
+    wallet_total = sum(float(s.total) for s in today_sales if s.payment_method == PaymentMethod.wallet)
+
+    thirty_days_ago = today_start - timedelta(days=30)
+    recent_items = (
+        db.query(SaleItem)
+        .join(Sale)
+        .filter(Sale.created_at >= thirty_days_ago, Sale.status == SaleStatus.completed)
+        .all()
+    )
+    qty_by_product: dict[int, int] = {}
+    name_by_product: dict[int, str] = {}
+    for item in recent_items:
+        qty_by_product[item.product_id] = qty_by_product.get(item.product_id, 0) + item.qty
+        name_by_product[item.product_id] = item.product.name
+    top_products = sorted(qty_by_product.items(), key=lambda kv: kv[1], reverse=True)[:5]
+
+    low_stock = (
+        db.query(Product)
+        .filter(Product.is_active == True, Product.stock_qty <= Product.low_stock_threshold)  # noqa: E712
+        .order_by(Product.stock_qty)
+        .all()
+    )
+
+    active_students_count = db.query(Student).filter(Student.is_active == True).count()  # noqa: E712
+
+    return schemas.DashboardOut(
+        today_sales_count=len(today_sales),
+        today_cash_total=round(cash_total, 2),
+        today_wallet_total=round(wallet_total, 2),
+        today_total=round(cash_total + wallet_total, 2),
+        top_products=[
+            schemas.TopProductOut(product_name=name_by_product[pid], qty_sold=qty) for pid, qty in top_products
+        ],
+        low_stock_products=low_stock,
+        active_students_count=active_students_count,
+    )
 
 
 @router.get("/sales.xlsx")
@@ -154,8 +203,10 @@ async def import_students(
     updated = 0
     errors: list[str] = []
 
-    for row_idx, row in enumerate(ws.iter_rows(min_row=2, max_col=4, values_only=True), start=2):
-        student_code, full_name, class_level, class_room = (row + (None, None, None, None))[:4]
+    for row_idx, row in enumerate(ws.iter_rows(min_row=2, max_col=6, values_only=True), start=2):
+        student_code, full_name, class_level, class_room, guardian_name, guardian_phone = (
+            row + (None, None, None, None, None, None)
+        )[:6]
         if student_code is None and full_name is None:
             continue  # skip fully blank rows
 
@@ -163,6 +214,8 @@ async def import_students(
         full_name = str(full_name).strip() if full_name is not None else ""
         class_level = str(class_level).strip() if class_level is not None else ""
         class_room = str(class_room).strip() if class_room is not None else ""
+        guardian_name = str(guardian_name).strip() if guardian_name is not None else None
+        guardian_phone = str(guardian_phone).strip() if guardian_phone is not None else None
 
         if not student_code or not full_name or not class_level or not class_room:
             errors.append(f"แถวที่ {row_idx}: ข้อมูลไม่ครบ (ต้องมีรหัสนักเรียน, ชื่อ-นามสกุล, ชั้น, ห้อง)")
@@ -173,9 +226,22 @@ async def import_students(
             student.full_name = full_name
             student.class_level = class_level
             student.class_room = class_room
+            if guardian_name is not None:
+                student.guardian_name = guardian_name
+            if guardian_phone is not None:
+                student.guardian_phone = guardian_phone
             updated += 1
         else:
-            db.add(Student(student_code=student_code, full_name=full_name, class_level=class_level, class_room=class_room))
+            db.add(
+                Student(
+                    student_code=student_code,
+                    full_name=full_name,
+                    class_level=class_level,
+                    class_room=class_room,
+                    guardian_name=guardian_name,
+                    guardian_phone=guardian_phone,
+                )
+            )
             created += 1
 
     db.commit()

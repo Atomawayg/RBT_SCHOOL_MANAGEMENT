@@ -1,4 +1,5 @@
 <title>ขายหน้าร้าน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
@@ -84,7 +85,7 @@
       .map(
         (p) => `
       <tr>
-        <td>${p.name}</td>
+        <td>${p.name}${p.stock_qty <= p.low_stock_threshold ? ' <span class="pill voided">ใกล้หมด</span>' : ""}</td>
         <td>${formatMoney(p.price)}</td>
         <td>${p.stock_qty}</td>
         <td class="row-actions"><button onclick="addToCart(${p.id})">เพิ่ม</button></td>

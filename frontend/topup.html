@@ -1,4 +1,5 @@
 <title>เติมเงิน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
@@ -14,8 +15,8 @@
 
     <div id="student-info"></div>
 
-    <label for="amount">จำนวนเงินที่เติม (บาท)</label>
-    <input id="amount" type="number" min="1" step="0.01" />
+    <label for="amount">จำนวนเงินที่เติม (บาท) — ไม่เกิน 5,000 บาทต่อครั้ง</label>
+    <input id="amount" type="number" min="1" max="5000" step="0.01" />
 
     <button id="btn-topup" style="width:100%" onclick="topup()" disabled>เติมเงิน</button>
   </div>

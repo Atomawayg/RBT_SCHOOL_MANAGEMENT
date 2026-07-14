@@ -65,6 +65,7 @@ class Product(Base):
     price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     member_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     stock_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    low_stock_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -78,6 +79,8 @@ class Student(Base):
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     class_level: Mapped[str] = mapped_column(String(30), nullable=False)
     class_room: Mapped[str] = mapped_column(String(10), nullable=False)
+    guardian_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    guardian_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 

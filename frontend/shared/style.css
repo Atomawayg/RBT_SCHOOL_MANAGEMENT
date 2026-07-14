@@ -70,6 +70,7 @@ a {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 24px;
+  overflow-x: auto;
 }
 
 .login-wrap {
@@ -276,4 +277,42 @@ th {
 .row-actions button {
   padding: 4px 10px;
   font-size: 0.85rem;
+}
+
+@media (max-width: 700px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topbar nav {
+    order: 3;
+    width: 100%;
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .topbar nav a {
+    white-space: nowrap;
+  }
+
+  .container {
+    padding: 16px 12px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  table {
+    font-size: 0.85rem;
+  }
+
+  /* Inline grid forms on data pages are set with a fixed style="grid-template-columns:..."
+     attribute; force them to a single column so fields don't get squeezed on phones. */
+  [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
 }

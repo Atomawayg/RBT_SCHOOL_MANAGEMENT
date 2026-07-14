@@ -8,6 +8,8 @@ from ..models import Student, User, WalletTransaction, WalletTxnType
 
 router = APIRouter(prefix="/wallet", tags=["wallet"])
 
+MAX_TOPUP_AMOUNT = 5000  # sanity cap per top-up to catch fat-finger entry errors
+
 
 @router.get("/{student_code}", response_model=schemas.WalletBalanceOut)
 def get_balance(student_code: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -34,6 +36,11 @@ def topup(
 ):
     if payload.amount <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="จำนวนเงินต้องมากกว่า 0")
+    if payload.amount > MAX_TOPUP_AMOUNT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"เติมเงินได้ไม่เกิน {MAX_TOPUP_AMOUNT:,} บาทต่อครั้ง กรุณาตรวจสอบจำนวนเงินอีกครั้ง",
+        )
 
     student = db.query(Student).filter(Student.student_code == payload.student_code).first()
     if student is None:

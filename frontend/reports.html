@@ -1,4 +1,5 @@
 <title>รายงาน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
@@ -23,7 +24,8 @@
     <h3 style="margin-top:0">นำเข้ารายชื่อนักเรียนจาก Excel</h3>
     <p style="color:var(--text-muted);font-size:0.88rem">
       ไฟล์ .xlsx โดยแถวแรกเป็นหัวตาราง และคอลัมน์เรียงตามนี้: A) รหัสนักเรียน,
-      B) ชื่อ-นามสกุล, C) ชั้น, D) ห้อง — ถ้ารหัสนักเรียนซ้ำกับที่มีอยู่แล้ว
+      B) ชื่อ-นามสกุล, C) ชั้น, D) ห้อง, E) ชื่อผู้ปกครอง (ไม่บังคับ),
+      F) เบอร์ติดต่อผู้ปกครอง (ไม่บังคับ) — ถ้ารหัสนักเรียนซ้ำกับที่มีอยู่แล้ว
       ระบบจะอัปเดตข้อมูลแทนการเพิ่มซ้ำ
     </p>
     <input id="import-file" type="file" accept=".xlsx" />

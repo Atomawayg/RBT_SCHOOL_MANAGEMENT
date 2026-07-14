@@ -30,8 +30,22 @@ def run_seed() -> None:
             ]
         )
 
-        student1 = Student(student_code="10001", full_name="เด็กชายสมชาย ใจดี", class_level="ป.1", class_room="1")
-        student2 = Student(student_code="10002", full_name="เด็กหญิงสมหญิง ขยันเรียน", class_level="ป.2", class_room="2")
+        student1 = Student(
+            student_code="10001",
+            full_name="เด็กชายสมชาย ใจดี",
+            class_level="ป.1",
+            class_room="1",
+            guardian_name="นายสมพงษ์ ใจดี",
+            guardian_phone="081-234-5678",
+        )
+        student2 = Student(
+            student_code="10002",
+            full_name="เด็กหญิงสมหญิง ขยันเรียน",
+            class_level="ป.2",
+            class_room="2",
+            guardian_name="นางสมศรี ขยันเรียน",
+            guardian_phone="082-345-6789",
+        )
         student3 = Student(student_code="10003", full_name="เด็กชายมานะ พากเพียร", class_level="อ.3", class_room="1")
         db.add_all([student1, student2, student3])
 

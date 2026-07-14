@@ -28,6 +28,7 @@ class ProductBase(BaseModel):
     price: float
     member_price: float
     stock_qty: int = 0
+    low_stock_threshold: int = 10
 
 
 class ProductCreate(ProductBase):
@@ -39,6 +40,7 @@ class ProductUpdate(BaseModel):
     price: float | None = None
     member_price: float | None = None
     stock_qty: int | None = None
+    low_stock_threshold: int | None = None
     is_active: bool | None = None
 
 
@@ -56,12 +58,16 @@ class StudentCreate(BaseModel):
     full_name: str
     class_level: str
     class_room: str
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
 
 
 class StudentUpdate(BaseModel):
     full_name: str | None = None
     class_level: str | None = None
     class_room: str | None = None
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
     is_active: bool | None = None
 
 
@@ -73,6 +79,8 @@ class StudentOut(BaseModel):
     full_name: str
     class_level: str
     class_room: str
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
     is_active: bool
 
 
@@ -116,6 +124,18 @@ class GradeOut(BaseModel):
     grade_letter: str | None
     note: str | None
     created_at: datetime
+
+
+class TermGradeSummary(BaseModel):
+    term: str
+    average_score: float | None
+    subject_count: int
+
+
+class GradeSummaryOut(BaseModel):
+    overall_average_score: float | None
+    overall_average_grade_point: float | None
+    terms: list[TermGradeSummary]
 
 
 # --- Wallet ---
@@ -277,3 +297,18 @@ class StudentImportResult(BaseModel):
     created: int
     updated: int
     errors: list[str]
+
+
+class TopProductOut(BaseModel):
+    product_name: str
+    qty_sold: int
+
+
+class DashboardOut(BaseModel):
+    today_sales_count: int
+    today_cash_total: float
+    today_wallet_total: float
+    today_total: float
+    top_products: list[TopProductOut]
+    low_stock_products: list[ProductOut]
+    active_students_count: int

@@ -1,4 +1,5 @@
 <title>ทะเบียนนักเรียน — ระบบขายขนม</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
@@ -13,6 +14,8 @@
       <div><label>ชื่อ-นามสกุล</label><input id="new-name" /></div>
       <div><label>ชั้น</label><input id="new-level" placeholder="เช่น ป.1" /></div>
       <div><label>ห้อง</label><input id="new-room" placeholder="เช่น 1" /></div>
+      <div><label>ชื่อผู้ปกครอง</label><input id="new-guardian-name" /></div>
+      <div><label>เบอร์ติดต่อผู้ปกครอง</label><input id="new-guardian-phone" /></div>
     </div>
     <button onclick="createStudent()">เพิ่มนักเรียน</button>
   </div>
@@ -42,7 +45,7 @@
     </div>
     <table>
       <thead>
-        <tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th><th>ห้อง</th><th>สถานะ</th><th></th></tr>
+        <tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th><th>ห้อง</th><th>ผู้ปกครอง</th><th>เบอร์ติดต่อ</th><th>สถานะ</th><th></th></tr>
       </thead>
       <tbody id="student-body"></tbody>
     </table>
@@ -50,6 +53,8 @@
 
   <div class="card" style="margin-top:20px;display:none" id="grades-card">
     <h3 style="margin-top:0">คะแนน/เกรด — <span id="grades-student-name"></span></h3>
+
+    <div id="grades-summary" style="margin-bottom:16px"></div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;align-items:end">
       <div><label>วิชา</label><input id="new-grade-subject" /></div>
@@ -102,6 +107,8 @@
         <td><input class="qty-input" style="width:180px" value="${s.full_name}" id="name-${s.id}" /></td>
         <td><input class="qty-input" style="width:70px" value="${s.class_level}" id="level-${s.id}" /></td>
         <td><input class="qty-input" style="width:50px" value="${s.class_room}" id="room-${s.id}" /></td>
+        <td><input class="qty-input" style="width:140px" value="${s.guardian_name ?? ""}" id="guardian-name-${s.id}" /></td>
+        <td><input class="qty-input" style="width:120px" value="${s.guardian_phone ?? ""}" id="guardian-phone-${s.id}" /></td>
         <td>
           <select class="qty-input" style="width:110px" id="active-${s.id}">
             <option value="true" ${s.is_active ? "selected" : ""}>ใช้งานอยู่</option>
@@ -123,6 +130,8 @@
       full_name: document.getElementById("new-name").value.trim(),
       class_level: document.getElementById("new-level").value.trim(),
       class_room: document.getElementById("new-room").value.trim(),
+      guardian_name: document.getElementById("new-guardian-name").value.trim() || null,
+      guardian_phone: document.getElementById("new-guardian-phone").value.trim() || null,
     };
     if (!payload.student_code || !payload.full_name || !payload.class_level || !payload.class_room) {
       showMessage("กรุณากรอกข้อมูลให้ครบทุกช่อง", "error");
@@ -131,7 +140,9 @@
     try {
       await Api.post("/students", payload);
       showMessage("เพิ่มนักเรียนสำเร็จ", "success");
-      ["new-code", "new-name", "new-level", "new-room"].forEach((id) => (document.getElementById(id).value = ""));
+      ["new-code", "new-name", "new-level", "new-room", "new-guardian-name", "new-guardian-phone"].forEach(
+        (id) => (document.getElementById(id).value = "")
+      );
       loadStudents();
     } catch (err) {
       showMessage(err.message, "error");
@@ -143,6 +154,8 @@
       full_name: document.getElementById(`name-${id}`).value.trim(),
       class_level: document.getElementById(`level-${id}`).value.trim(),
       class_room: document.getElementById(`room-${id}`).value.trim(),
+      guardian_name: document.getElementById(`guardian-name-${id}`).value.trim() || null,
+      guardian_phone: document.getElementById(`guardian-phone-${id}`).value.trim() || null,
       is_active: document.getElementById(`active-${id}`).value === "true",
     };
     try {
@@ -205,6 +218,27 @@
       </tr>`
       )
       .join("");
+    await loadGradeSummary();
+  }
+
+  async function loadGradeSummary() {
+    const summary = await Api.get(`/grades/student/${selectedStudentId}/summary`);
+    const box = document.getElementById("grades-summary");
+    if (!summary.terms.length) {
+      box.innerHTML = "";
+      return;
+    }
+    const termRows = summary.terms
+      .map((t) => `<div>${t.term}: เฉลี่ย ${t.average_score ?? "-"} (${t.subject_count} วิชา)</div>`)
+      .join("");
+    box.innerHTML = `
+      <div class="balance-display" style="text-align:left">
+        <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px">
+          <div><span style="color:var(--text-muted);font-size:0.85rem">คะแนนเฉลี่ยรวม</span><br/><b>${summary.overall_average_score ?? "-"}</b></div>
+          <div><span style="color:var(--text-muted);font-size:0.85rem">เกรดเฉลี่ยรวม</span><br/><b>${summary.overall_average_grade_point ?? "-"}</b></div>
+        </div>
+        <div style="font-size:0.85rem;color:var(--text-muted)">${termRows}</div>
+      </div>`;
   }
 
   async function addGrade() {
