@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..auth import get_current_user, require_role
 from ..database import get_db
-from ..models import FeeType, Receipt, ReceiptItem, ReceiptStatus, Student, Term, User, UserRole
+from ..models import Charge, ChargeStatus, FeeType, Receipt, ReceiptItem, ReceiptStatus, Student, Term, User, UserRole
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -120,13 +120,15 @@ def update_fee_type(
 # --- Receipts (ใบเสร็จรับเงิน) ---
 
 def _generate_receipt_no(db: Session) -> str:
-    """Placeholder sequential numbering ("00001/2568"), reset each Thai Buddhist
-    year. Swap for the school's real บก.20 book/running-number scheme once
-    the official template is available (see README)."""
-    be_year = datetime.utcnow().year + 543
-    suffix = f"/{be_year}"
-    count = db.query(Receipt).filter(Receipt.receipt_no.like(f"%{suffix}")).count()
-    return f"{count + 1:05d}{suffix}"
+    """Format confirmed from a photo of an actual issued receipt in the old
+    program: "69-000761" = 2-digit Buddhist year - 6-digit running number,
+    reset each year. There may still be a separate เล่มที่ (book number) on the
+    real บก.20 paper form that this doesn't capture — revisit if a printed
+    receipt surfaces showing one."""
+    be_year_2d = (datetime.utcnow().year + 543) % 100
+    prefix = f"{be_year_2d:02d}-"
+    count = db.query(Receipt).filter(Receipt.receipt_no.like(f"{prefix}%")).count()
+    return f"{prefix}{count + 1:06d}"
 
 
 @router.get("/receipts", response_model=list[schemas.ReceiptOut])
@@ -224,6 +226,180 @@ def void_receipt(
     receipt.status = ReceiptStatus.voided
     receipt.void_reason = payload.reason.strip()
     receipt.voided_by_user_id = current_user.id
+
+    for item in receipt.items:
+        if item.charge_id is None:
+            continue
+        charge = db.get(Charge, item.charge_id)
+        if charge is None or charge.status == ChargeStatus.voided:
+            continue
+        charge.amount_paid = max(0.0, float(charge.amount_paid) - float(item.line_total) - float(item.discount))
+        charge.status = ChargeStatus.paid if _remaining(charge) <= 0.01 else (
+            ChargeStatus.partial if float(charge.amount_paid) > 0 else ChargeStatus.unpaid
+        )
+
+    db.commit()
+    db.refresh(receipt)
+    return receipt
+
+
+# --- Charges (ยอดค้างชำระ) ---
+
+def _remaining(charge: Charge) -> float:
+    return round(float(charge.amount) - float(charge.amount_paid), 2)
+
+
+@router.get("/charges/student/{student_code}", response_model=list[schemas.ChargeOut])
+def list_student_charges(
+    student_code: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    student = db.query(Student).filter(Student.student_code == student_code).first()
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียนรหัสนี้")
+    return (
+        db.query(Charge)
+        .filter(Charge.student_id == student.id)
+        .order_by(Charge.created_at.desc())
+        .all()
+    )
+
+
+@router.post("/charges", response_model=schemas.ChargeOut, status_code=status.HTTP_201_CREATED)
+def create_charge(
+    payload: schemas.ChargeCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    student = db.query(Student).filter(Student.student_code == payload.student_code).first()
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียนรหัสนี้")
+
+    fee_type = db.get(FeeType, payload.fee_type_id)
+    if fee_type is None or not fee_type.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบประเภทค่าใช้จ่ายนี้")
+
+    if payload.term_id is not None and db.get(Term, payload.term_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบภาคเรียนนี้")
+
+    if payload.amount <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="จำนวนเงินต้องมากกว่า 0")
+
+    charge = Charge(
+        student_id=student.id,
+        term_id=payload.term_id,
+        fee_type_id=fee_type.id,
+        description=payload.description or fee_type.name,
+        amount=payload.amount,
+        amount_paid=0,
+        status=ChargeStatus.unpaid,
+        created_by_user_id=current_user.id,
+    )
+    db.add(charge)
+    db.commit()
+    db.refresh(charge)
+    return charge
+
+
+@router.post("/charges/{charge_id}/void", response_model=schemas.ChargeOut)
+def void_charge(
+    charge_id: int,
+    payload: schemas.VoidRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    if not payload.reason.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="กรุณาระบุเหตุผลที่ยกเลิกรายการค้างชำระ")
+
+    charge = db.get(Charge, charge_id)
+    if charge is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบรายการค้างชำระนี้")
+    if charge.status == ChargeStatus.voided:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="รายการนี้ถูกยกเลิกไปแล้ว")
+    if float(charge.amount_paid) > 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="รายการนี้ถูกชำระไปแล้วบางส่วน ไม่สามารถยกเลิกได้ ให้ยกเลิกใบเสร็จที่เกี่ยวข้องแทน")
+
+    charge.status = ChargeStatus.voided
+    charge.void_reason = payload.reason.strip()
+    db.commit()
+    db.refresh(charge)
+    return charge
+
+
+@router.post("/charges/pay", response_model=schemas.ReceiptOut, status_code=status.HTTP_201_CREATED)
+def pay_charges(
+    payload: schemas.ChargePayRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    if not payload.lines:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="กรุณาเลือกรายการค้างชำระที่จะรับชำระ")
+
+    student_id: int | None = None
+    line_items: list[ReceiptItem] = []
+    total = 0.0
+
+    for line in payload.lines:
+        charge = db.get(Charge, line.charge_id)
+        if charge is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"ไม่พบรายการค้างชำระรหัส {line.charge_id}")
+        if charge.status in (ChargeStatus.paid, ChargeStatus.voided):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"รายการ \"{charge.description}\" ไม่สามารถรับชำระได้")
+        if student_id is None:
+            student_id = charge.student_id
+        elif charge.student_id != student_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="รายการค้างชำระทั้งหมดต้องเป็นของนักเรียนคนเดียวกัน")
+
+        pay_amount = round(line.pay_amount, 2)
+        discount = round(line.discount, 2)
+        if pay_amount < 0 or discount < 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="จำนวนเงินและส่วนลดต้องไม่ติดลบ")
+        remaining = _remaining(charge)
+        if pay_amount + discount - remaining > 0.01:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"รายการ \"{charge.description}\" ค้างชำระอยู่ {remaining:.2f} บาท ไม่สามารถรับชำระ/ลดรวมเกินจำนวนนี้ได้",
+            )
+        if pay_amount == 0 and discount == 0:
+            continue
+
+        charge.amount_paid = float(charge.amount_paid) + pay_amount + discount
+        charge.status = ChargeStatus.paid if _remaining(charge) <= 0.01 else ChargeStatus.partial
+
+        line_items.append(
+            ReceiptItem(
+                fee_type_id=charge.fee_type_id,
+                charge_id=charge.id,
+                description=charge.description,
+                qty_days=1,
+                unit_price=pay_amount + discount,
+                line_total=pay_amount,
+                discount=discount,
+            )
+        )
+        total += pay_amount
+
+    if not line_items:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ไม่มีจำนวนเงินที่จะรับชำระ")
+
+    student = db.get(Student, student_id)
+    receipt = Receipt(
+        receipt_no=_generate_receipt_no(db),
+        student_id=student.id,
+        term_id=None,
+        issued_by_user_id=current_user.id,
+        total=total,
+        received_amount=payload.received_amount,
+        change_amount=max(0.0, payload.received_amount - total),
+        status=ReceiptStatus.issued,
+    )
+    db.add(receipt)
+    db.flush()
+    for item in line_items:
+        item.receipt_id = receipt.id
+        db.add(item)
+
     db.commit()
     db.refresh(receipt)
     return receipt

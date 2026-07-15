@@ -1,13 +1,15 @@
-<title>ขายหน้าร้าน — ระบบขายขนม</title>
+<title>ขายหน้าร้าน — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
 
 <div class="container">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="pos-layout">
@@ -16,7 +18,7 @@
       <label for="barcode">สแกน/พิมพ์บาร์โค้ด แล้วกด Enter</label>
       <input id="barcode" placeholder="เช่น 8850001000019" autofocus />
 
-      <h3 style="margin-top:0">รายการสินค้า</h3>
+      <h3 class="section-title">รายการสินค้า</h3>
       <select id="category-filter" onchange="renderProductList()" style="max-width:220px">
         <option value="">ทุกหมวดหมู่</option>
       </select>
@@ -30,7 +32,7 @@
 
     <!-- Right: cart + checkout -->
     <div class="card">
-      <h3 style="margin-top:0">ตะกร้า</h3>
+      <h3 class="section-title">ตะกร้า</h3>
       <table>
         <thead>
           <tr><th>สินค้า</th><th>จำนวน</th><th>รวม</th><th></th></tr>
@@ -39,7 +41,7 @@
       </table>
       <div class="cart-total-row">
         <span>ยอดรวม</span>
-        <span id="cart-total">0.00</span>
+        <span id="cart-total" class="money">0.00</span>
       </div>
 
       <div class="payment-toggle" style="margin-top:16px">
@@ -57,6 +59,7 @@
         <label for="student-code">รหัสนักเรียน</label>
         <input id="student-code" placeholder="เช่น 10001" onchange="lookupStudent()" />
         <div id="student-info"></div>
+        <div id="student-history"></div>
       </div>
 
       <button id="btn-checkout" style="width:100%" onclick="checkout()" disabled>ชำระเงิน</button>
@@ -64,7 +67,7 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">รายการขายล่าสุด</h3>
+    <h3 class="section-title">รายการขายล่าสุด</h3>
     <table>
       <thead>
         <tr><th>เลขที่ใบเสร็จ</th><th>เวลา</th><th>ยอดรวม</th><th>ชำระโดย</th><th>สถานะ</th><th></th></tr>
@@ -78,11 +81,18 @@
 <script>
   Auth.requireLogin();
   renderTopbar("pos");
+  renderPageHeader("page-header", {
+    eyebrow: "หน้าร้าน",
+    title: "ขายหน้าร้าน",
+    subtitle: "สแกนบาร์โค้ดหรือเลือกสินค้าเพื่อเริ่มขาย",
+  });
 
   let products = [];
   let cart = []; // { product, qty }
   let paymentMethod = "cash";
   let currentStudent = null;
+
+  const walletTxnLabel = { topup: "เติมเงิน", purchase: "ซื้อสินค้า", refund: "คืนเงิน", adjustment: "ปรับปรุงยอด" };
 
   async function loadProducts() {
     products = await Api.get("/products");
@@ -102,7 +112,7 @@
         (p) => `
       <tr>
         <td>${p.name}${p.stock_qty <= p.low_stock_threshold ? ' <span class="pill voided">ใกล้หมด</span>' : ""}</td>
-        <td>${formatMoney(p.price)}</td>
+        <td class="money">${formatMoney(p.price)}</td>
         <td>${p.stock_qty}</td>
         <td class="row-actions"><button onclick="addToCart(${p.id})">เพิ่ม</button></td>
       </tr>`
@@ -151,7 +161,7 @@
       <tr>
         <td>${line.product.name}</td>
         <td><input class="qty-input" type="number" min="1" value="${line.qty}" onchange="updateQty(${idx}, this.value)" /></td>
-        <td>${formatMoney(price * line.qty)}</td>
+        <td class="money">${formatMoney(price * line.qty)}</td>
         <td class="row-actions"><button class="secondary" onclick="removeLine(${idx})">ลบ</button></td>
       </tr>`;
       })
@@ -162,8 +172,21 @@
 
     const received = Number(document.getElementById("received").value || 0);
     const change = received - total;
-    document.getElementById("change-display").textContent =
-      paymentMethod === "cash" ? `เงินทอน: ${formatMoney(Math.max(change, 0))}` : "";
+    document.getElementById("change-display").innerHTML =
+      paymentMethod === "cash" ? `เงินทอน: <span class="money">${formatMoney(Math.max(change, 0))}</span>` : "";
+
+    if (paymentMethod === "wallet" && currentStudent) {
+      const projected = currentStudent.balance - total;
+      const infoBox = document.getElementById("student-info");
+      let projectedRow = infoBox.querySelector(".projected-balance");
+      if (!projectedRow) {
+        projectedRow = document.createElement("div");
+        projectedRow.className = "projected-balance";
+        projectedRow.style.cssText = "margin-top:8px;font-size:0.9rem";
+        infoBox.appendChild(projectedRow);
+      }
+      projectedRow.innerHTML = `หลังชำระจะคงเหลือ: <b style="color:${projected < 0 ? "var(--danger)" : "var(--success)"}"><span class="money">${formatMoney(projected)}</span> บาท</b>`;
+    }
 
     const btn = document.getElementById("btn-checkout");
     if (cart.length === 0) {
@@ -207,12 +230,43 @@
     try {
       const wallet = await Api.get(`/wallet/${encodeURIComponent(code)}`);
       currentStudent = { code, balance: Number(wallet.balance) };
-      infoBox.innerHTML = `<div class="balance-display">
-        <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
-        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+      const photoSrc = wallet.student.photo_filename
+        ? `/uploads/students/${wallet.student.photo_filename}`
+        : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%23e2e5eb'/%3E%3C/svg%3E";
+      infoBox.innerHTML = `
+      <div class="balance-display" style="display:flex;gap:12px;align-items:center;text-align:left">
+        <img src="${photoSrc}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0" />
+        <div>
+          <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
+          <div class="amount"><span class="money">${formatMoney(wallet.balance)}</span> บาท</div>
+        </div>
       </div>`;
+
+      const historyBox = document.getElementById("student-history");
+      if (wallet.recent_transactions.length === 0) {
+        historyBox.innerHTML = "";
+      } else {
+        historyBox.innerHTML = `
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">รายการล่าสุด</div>
+        <table style="margin-top:4px">
+          <thead><tr><th>เวลา</th><th>รายการ</th><th>จำนวนเงิน</th><th>คงเหลือ</th></tr></thead>
+          <tbody>
+            ${wallet.recent_transactions
+              .map(
+                (t) => `<tr>
+                <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
+                <td>${walletTxnLabel[t.type] || t.type}</td>
+                <td class="money">${t.type === "purchase" ? "-" : "+"}${formatMoney(Math.abs(t.amount))}</td>
+                <td class="money">${formatMoney(t.balance_after)}</td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>`;
+      }
     } catch (err) {
       infoBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+      document.getElementById("student-history").innerHTML = "";
     }
     renderCart();
   }
@@ -231,13 +285,14 @@
     try {
       const sale = await Api.post("/sales", body);
       showMessage(
-        `ขายสำเร็จ เลขที่ใบเสร็จ ${sale.receipt_no} ${paymentMethod === "cash" ? `เงินทอน ${formatMoney(sale.change_amount)}` : ""}`,
+        `ขายสำเร็จ เลขที่ใบเสร็จ <span class="money">${sale.receipt_no}</span> ${paymentMethod === "cash" ? `เงินทอน <span class="money">${formatMoney(sale.change_amount)}</span>` : ""}`,
         "success"
       );
       cart = [];
       document.getElementById("received").value = "";
       document.getElementById("student-code").value = "";
       document.getElementById("student-info").innerHTML = "";
+      document.getElementById("student-history").innerHTML = "";
       currentStudent = null;
       renderCart();
       loadProducts();
@@ -255,9 +310,9 @@
       .map(
         (s) => `
       <tr>
-        <td>${s.receipt_no}</td>
+        <td class="money">${s.receipt_no}</td>
         <td>${new Date(s.created_at).toLocaleString("th-TH")}</td>
-        <td>${formatMoney(s.total)}</td>
+        <td class="money">${formatMoney(s.total)}</td>
         <td><span class="pill ${s.payment_method}">${s.payment_method === "cash" ? "เงินสด" : "เงินในบัญชี"}</span></td>
         <td><span class="pill ${s.status === "voided" ? "voided" : "cash"}" ${s.void_reason ? `title="เหตุผล: ${s.void_reason}"` : ""}>${s.status === "voided" ? "ยกเลิกแล้ว" : "สำเร็จ"}</span></td>
         <td class="row-actions">${

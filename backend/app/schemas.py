@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from .models import PaymentMethod, ReceiptStatus, SaleStatus, UserRole, WalletTxnType
+from .models import ChargeStatus, PaymentMethod, ReceiptStatus, SaleStatus, UserRole, WalletTxnType
 
 
 # --- Auth ---
@@ -160,6 +160,25 @@ class GradeOut(BaseModel):
     created_at: datetime
 
 
+class HealthRecordCreate(BaseModel):
+    record_date: date
+    height_cm: float | None = None
+    weight_kg: float | None = None
+    note: str | None = None
+
+
+class HealthRecordOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    student_id: int
+    record_date: date
+    height_cm: float | None
+    weight_kg: float | None
+    note: str | None
+    created_at: datetime
+
+
 class TermGradeSummary(BaseModel):
     term: str
     average_score: float | None
@@ -294,6 +313,41 @@ class FeeTypeOut(BaseModel):
     is_active: bool
 
 
+class ChargeCreate(BaseModel):
+    student_code: str
+    fee_type_id: int
+    term_id: int | None = None
+    description: str | None = None
+    amount: float
+
+
+class ChargeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    student_id: int
+    term_id: int | None
+    fee_type_id: int
+    description: str
+    amount: float
+    amount_paid: float
+    status: ChargeStatus
+    created_at: datetime
+    void_reason: str | None = None
+
+
+class ChargePayLine(BaseModel):
+    charge_id: int
+    pay_amount: float
+    discount: float = 0
+
+
+class ChargePayRequest(BaseModel):
+    lines: list[ChargePayLine]
+    payment_method: PaymentMethod = PaymentMethod.cash
+    received_amount: float = 0
+
+
 class ReceiptItemIn(BaseModel):
     fee_type_id: int
     qty_days: int = 1
@@ -310,10 +364,12 @@ class ReceiptItemOut(BaseModel):
 
     id: int
     fee_type_id: int
+    charge_id: int | None = None
     description: str
     qty_days: int
     unit_price: float
     line_total: float
+    discount: float = 0
 
 
 class ReceiptOut(BaseModel):
@@ -324,6 +380,8 @@ class ReceiptOut(BaseModel):
     student_id: int
     term_id: int | None
     total: float
+    received_amount: float = 0
+    change_amount: float = 0
     status: ReceiptStatus
     created_at: datetime
     void_reason: str | None = None

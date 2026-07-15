@@ -1,17 +1,19 @@
-<title>เติมเงิน — ระบบขายขนม</title>
+<title>เติมเงิน — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
 
 <div class="container" style="max-width:520px">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
-    <h3 style="margin-top:0">เติมเงินเข้าบัญชีนักเรียน</h3>
+    <h3 class="section-title">เติมเงินเข้าบัญชีนักเรียน</h3>
 
     <label for="student-code">รหัสนักเรียน</label>
     <input id="student-code" placeholder="เช่น 10001" onchange="lookupStudent()" />
@@ -24,8 +26,8 @@
     <button id="btn-topup" style="width:100%" onclick="topup()" disabled>เติมเงิน</button>
   </div>
 
-  <div class="card" style="margin-top:20px" id="history-card" style="display:none">
-    <h3 style="margin-top:0">รายการล่าสุด</h3>
+  <div class="card" id="history-card" style="margin-top:20px;display:none">
+    <h3 class="section-title">รายการล่าสุด</h3>
     <table>
       <thead><tr><th>วันที่</th><th>ประเภท</th><th>จำนวน</th><th>คงเหลือหลังทำรายการ</th></tr></thead>
       <tbody id="history-body"></tbody>
@@ -33,7 +35,7 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">ค้นหาประวัติธุรกรรมย้อนหลัง</h3>
+    <h3 class="section-title">ค้นหาประวัติธุรกรรมย้อนหลัง</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end">
       <div><label>จากวันที่</label><input id="search-date-from" type="date" /></div>
       <div><label>ถึงวันที่</label><input id="search-date-to" type="date" /></div>
@@ -60,6 +62,11 @@
 <script>
   Auth.requireLogin();
   renderTopbar("topup");
+  renderPageHeader("page-header", {
+    eyebrow: "กระเป๋าเงินนักเรียน",
+    title: "เติมเงิน",
+    subtitle: "เติมเงินเข้าบัญชีนักเรียนและดูประวัติการทำรายการ",
+  });
 
   let currentStudent = null;
 
@@ -84,7 +91,7 @@
       currentStudent = { code, balance: Number(wallet.balance) };
       infoBox.innerHTML = `<div class="balance-display">
         <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
-        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+        <div class="amount"><span class="money">${formatMoney(wallet.balance)}</span> บาท</div>
       </div>`;
       document.getElementById("btn-topup").disabled = false;
       renderHistory(wallet.recent_transactions);
@@ -109,8 +116,8 @@
       <tr>
         <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
         <td>${TXN_LABEL[t.type] || t.type}</td>
-        <td>${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
-        <td>${formatMoney(t.balance_after)}</td>
+        <td class="money">${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
+        <td class="money">${formatMoney(t.balance_after)}</td>
       </tr>`
       )
       .join("");
@@ -125,11 +132,11 @@
       currentStudent.balance = Number(wallet.balance);
       document.getElementById("student-info").innerHTML = `<div class="balance-display">
         <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
-        <div class="amount">${formatMoney(wallet.balance)} บาท</div>
+        <div class="amount"><span class="money">${formatMoney(wallet.balance)}</span> บาท</div>
       </div>`;
       document.getElementById("amount").value = "";
       renderHistory(wallet.recent_transactions);
-      showMessage(`เติมเงินสำเร็จ ${formatMoney(amount)} บาท`, "success");
+      showMessage(`เติมเงินสำเร็จ <span class="money">${formatMoney(amount)}</span> บาท`, "success");
     } catch (err) {
       showMessage(err.message, "error");
     }
@@ -158,13 +165,13 @@
         <tr>
           <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
           <td>${TXN_LABEL[t.type] || t.type}</td>
-          <td>${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
-          <td>${formatMoney(t.balance_after)}</td>
+          <td class="money">${t.amount >= 0 ? "+" : ""}${formatMoney(t.amount)}</td>
+          <td class="money">${formatMoney(t.balance_after)}</td>
           <td>${t.reference_no || "-"}</td>
         </tr>`
             )
             .join("")
-        : '<tr><td colspan="5" style="color:var(--text-muted)">ไม่พบรายการ</td></tr>';
+        : `<tr><td colspan="5">${emptyStateHtml("ไม่พบรายการ", "ลองปรับช่วงวันที่หรือประเภทธุรกรรม")}</td></tr>`;
     } catch (err) {
       showMessage(err.message, "error");
     }

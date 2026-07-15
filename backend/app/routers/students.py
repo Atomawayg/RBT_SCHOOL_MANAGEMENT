@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..auth import get_current_user, require_role
 from ..database import get_db
-from ..models import Student, User, UserRole
+from ..models import HealthRecord, Student, User, UserRole
 
 router = APIRouter(prefix="/students", tags=["students"])
 
@@ -114,6 +114,63 @@ async def upload_photo(
     db.commit()
     db.refresh(student)
     return student
+
+
+@router.get("/{student_id}/health", response_model=list[schemas.HealthRecordOut])
+def list_health_records(
+    student_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if db.get(Student, student_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียน")
+    return (
+        db.query(HealthRecord)
+        .filter(HealthRecord.student_id == student_id)
+        .order_by(HealthRecord.record_date.desc())
+        .all()
+    )
+
+
+@router.post("/{student_id}/health", response_model=schemas.HealthRecordOut, status_code=status.HTTP_201_CREATED)
+def create_health_record(
+    student_id: int,
+    payload: schemas.HealthRecordCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    student = db.get(Student, student_id)
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบนักเรียน")
+    if payload.height_cm is None and payload.weight_kg is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="กรุณากรอกส่วนสูงหรือน้ำหนักอย่างน้อย 1 อย่าง")
+
+    record = HealthRecord(
+        student_id=student_id,
+        record_date=payload.record_date,
+        height_cm=payload.height_cm,
+        weight_kg=payload.weight_kg,
+        note=payload.note,
+        recorded_by_user_id=current_user.id,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.delete("/health/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_health_record(
+    record_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.admin)),
+):
+    record = db.get(HealthRecord, record_id)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ไม่พบข้อมูลนี้")
+
+    db.delete(record)
+    db.commit()
 
 
 @router.post("/promote", response_model=schemas.PromoteResult)

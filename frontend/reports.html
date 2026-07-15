@@ -1,4 +1,4 @@
-<title>รายงาน — ระบบขายขนม</title>
+<title>รายงาน — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -8,10 +8,11 @@
 <div class="topbar" id="topbar"></div>
 
 <div class="container" style="max-width:720px">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
-    <h3 style="margin-top:0">ส่งออกรายงานเป็น Excel</h3>
+    <h3 class="section-title">ส่งออกรายงานเป็น Excel</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end">
       <div><label>จากวันที่</label><input id="date-from" type="date" /></div>
       <div><label>ถึงวันที่</label><input id="date-to" type="date" /></div>
@@ -27,7 +28,7 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">นำเข้ารายชื่อนักเรียนจาก Excel</h3>
+    <h3 class="section-title">นำเข้ารายชื่อนักเรียนจาก Excel</h3>
     <p style="color:var(--text-muted);font-size:0.88rem">
       ไฟล์ .xlsx โดยแถวแรกเป็นหัวตาราง และคอลัมน์เรียงตามนี้: A) รหัสนักเรียน,
       B) ชื่อ-นามสกุล, C) ชั้น, D) ห้อง, E) ชื่อผู้ปกครอง (ไม่บังคับ),
@@ -44,6 +45,11 @@
 <script>
   Auth.requireLogin();
   renderTopbar("reports");
+  renderPageHeader("page-header", {
+    eyebrow: "รายงาน",
+    title: "รายงาน",
+    subtitle: "ส่งออกและนำเข้าข้อมูลเป็น Excel",
+  });
 
   if (Auth.getRole() !== "admin") {
     document.querySelector(".container").innerHTML =

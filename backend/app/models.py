@@ -43,6 +43,13 @@ class ReceiptStatus(str, enum.Enum):
     voided = "voided"
 
 
+class ChargeStatus(str, enum.Enum):
+    unpaid = "unpaid"
+    partial = "partial"
+    paid = "paid"
+    voided = "voided"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -84,6 +91,23 @@ class Student(Base):
     guardian_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     photo_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class HealthRecord(Base):
+    """บันทึกน้ำหนัก-ส่วนสูง — periodic growth measurements for a student."""
+
+    __tablename__ = "health_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    record_date: Mapped[date] = mapped_column(Date, nullable=False)
+    height_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    recorded_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    student: Mapped["Student"] = relationship()
 
 
 class Grade(Base):
@@ -191,6 +215,8 @@ class Receipt(Base):
     term_id: Mapped[int | None] = mapped_column(ForeignKey("terms.id"), nullable=True)
     issued_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    received_amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    change_amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     status: Mapped[ReceiptStatus] = mapped_column(Enum(ReceiptStatus), nullable=False, default=ReceiptStatus.issued)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     void_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -207,10 +233,37 @@ class ReceiptItem(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id"), nullable=False, index=True)
     fee_type_id: Mapped[int] = mapped_column(ForeignKey("fee_types.id"), nullable=False)
+    charge_id: Mapped[int | None] = mapped_column(ForeignKey("charges.id"), nullable=True)
     description: Mapped[str] = mapped_column(String(150), nullable=False)
     qty_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     unit_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     line_total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    discount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
 
     receipt: Mapped["Receipt"] = relationship(back_populates="items")
+    fee_type: Mapped["FeeType"] = relationship()
+    charge: Mapped["Charge | None"] = relationship()
+
+
+class Charge(Base):
+    """ยอดค้างชำระ — a billed item for a student that starts unpaid and is
+    settled (fully or partially, across one or more receipts) over time.
+    Mirrors the "ค้างชำระ" screen in the original VB6 program."""
+
+    __tablename__ = "charges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    term_id: Mapped[int | None] = mapped_column(ForeignKey("terms.id"), nullable=True)
+    fee_type_id: Mapped[int] = mapped_column(ForeignKey("fee_types.id"), nullable=False)
+    description: Mapped[str] = mapped_column(String(150), nullable=False)
+    amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    amount_paid: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    status: Mapped[ChargeStatus] = mapped_column(Enum(ChargeStatus), nullable=False, default=ChargeStatus.unpaid)
+    created_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    void_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    student: Mapped["Student"] = relationship()
+    term: Mapped["Term | None"] = relationship()
     fee_type: Mapped["FeeType"] = relationship()

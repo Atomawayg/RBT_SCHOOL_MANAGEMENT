@@ -1,4 +1,4 @@
-<title>ผู้ใช้งาน — ระบบขายขนม</title>
+<title>ผู้ใช้งาน — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -8,10 +8,11 @@
 <div class="topbar" id="topbar"></div>
 
 <div class="container">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
-    <h3 style="margin-top:0">เพิ่มผู้ใช้งานใหม่</h3>
+    <h3 class="section-title">เพิ่มผู้ใช้งานใหม่</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
       <div><label>ชื่อผู้ใช้</label><input id="new-username" /></div>
       <div><label>ชื่อ-นามสกุล</label><input id="new-full-name" /></div>
@@ -28,7 +29,7 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">รายชื่อผู้ใช้งาน</h3>
+    <h3 class="section-title">รายชื่อผู้ใช้งาน</h3>
     <table>
       <thead>
         <tr><th>ชื่อผู้ใช้</th><th>ชื่อ-นามสกุล</th><th>สิทธิ์</th><th>สถานะ</th><th></th></tr>
@@ -42,6 +43,11 @@
 <script>
   Auth.requireLogin();
   renderTopbar("users");
+  renderPageHeader("page-header", {
+    eyebrow: "ผู้ดูแลระบบ",
+    title: "ผู้ใช้งาน",
+    subtitle: "จัดการบัญชีพนักงานและสิทธิ์การเข้าถึง",
+  });
 
   if (Auth.getRole() !== "admin") {
     document.querySelector(".container").innerHTML =

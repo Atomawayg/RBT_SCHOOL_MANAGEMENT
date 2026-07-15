@@ -1,0 +1,76 @@
+<title>พิมพ์บาร์โค้ดสินค้า — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/shared/style.css" />
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+  body { background: #fff; }
+  .wrap { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  .no-print { margin-bottom: 16px; }
+  .label-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .label {
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .label .name { font-size: 0.85rem; margin-bottom: 4px; font-weight: 600; }
+  .label .price { font-size: 0.9rem; margin-top: 4px; }
+  .label svg { max-width: 100%; }
+  @media print {
+    .no-print { display: none; }
+    .label { border: 1px solid #ccc; }
+  }
+</style>
+
+<div class="wrap">
+  <div class="no-print">
+    <button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="secondary" onclick="window.close()">ปิด</button>
+  </div>
+  <div id="content" class="label-grid"></div>
+</div>
+
+<script src="/shared/api.js"></script>
+<script>
+  Auth.requireLogin();
+  load();
+
+  async function load() {
+    const params = new URLSearchParams(window.location.search);
+    const ids = (params.get("ids") || "")
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n));
+    const box = document.getElementById("content");
+    if (ids.length === 0) {
+      box.innerHTML = '<div class="error-box">ไม่พบรายการสินค้าที่จะพิมพ์</div>';
+      return;
+    }
+    try {
+      const allProducts = await Api.get("/products");
+      const products = allProducts.filter((p) => ids.includes(p.id));
+      if (products.length === 0) {
+        box.innerHTML = '<div class="error-box">ไม่พบสินค้าตามรายการที่ระบุ</div>';
+        return;
+      }
+      box.innerHTML = products
+        .map(
+          (p, i) => `
+        <div class="label">
+          <div class="name">${p.name}</div>
+          <svg id="barcode-${i}"></svg>
+          <div class="price">${formatMoney(p.price)} บาท</div>
+        </div>`
+        )
+        .join("");
+      products.forEach((p, i) => {
+        JsBarcode(`#barcode-${i}`, p.barcode, { height: 40, fontSize: 12, margin: 4 });
+      });
+    } catch (err) {
+      box.innerHTML = `<div class="error-box">${err.message}</div>`;
+    }
+  }
+</script>

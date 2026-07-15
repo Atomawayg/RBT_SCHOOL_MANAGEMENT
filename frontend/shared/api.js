@@ -139,27 +139,64 @@ const Api = {
   uploadFile: (path, file) => apiUploadFile(path, file),
 };
 
+const NAV_ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  pos: '<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.4a2 2 0 0 0 2-1.6L21 8H6.2"/>',
+  topup: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 9.5h18"/><circle cx="16.5" cy="14" r="1.4"/>',
+  products: '<path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 8.5v7L12 20l9-4.5v-7"/><path d="M12 13v7"/>',
+  students: '<path d="M2 8 12 3l10 5-10 5L2 8Z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/><path d="M22 8v6"/>',
+  finance: '<path d="M6 2h12v19l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h3"/>',
+  reports: '<path d="M4 20V10M11 20V4M18 20v-7"/><path d="M2 20h20"/>',
+  users: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3.6 2.5-6.5 5.5-6.5s5.5 2.9 5.5 6.5"/><circle cx="17" cy="9" r="2.3"/><path d="M15 20c.3-2.6 1.8-4.5 3.8-4.9"/>',
+};
+
+function navIcon(name) {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NAV_ICONS[name] || ""}</svg>`;
+}
+
 function renderTopbar(activePage) {
   const el = document.getElementById("topbar");
   if (!el) return;
   const isAdmin = Auth.getRole() === "admin";
   el.innerHTML = `
-    <div class="brand">🍡 ระบบขายขนม</div>
+    <div class="brand"><img src="/shared/logo.png" alt="โลโก้โรงเรียนอนุบาลรัตนบัณฑิต" class="brand-logo" />ระบบโรงเรียนอนุบาลรัตนบัณฑิต</div>
     <nav>
-      ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">แดชบอร์ด</a>` : ""}
-      <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">ขายหน้าร้าน</a>
-      <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">เติมเงิน</a>
-      ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">จัดการสินค้า</a>` : ""}
-      ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">ทะเบียนนักเรียน</a>` : ""}
-      ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">การเงิน/ใบเสร็จ</a>` : ""}
-      ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">รายงาน</a>` : ""}
-      ${isAdmin ? `<a href="/users.html" class="${activePage === "users" ? "active" : ""}">ผู้ใช้งาน</a>` : ""}
+      ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">${navIcon("dashboard")}แดชบอร์ด</a>` : ""}
+      <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">${navIcon("pos")}ขายหน้าร้าน</a>
+      <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">${navIcon("topup")}เติมเงิน</a>
+      ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">${navIcon("products")}จัดการสินค้า</a>` : ""}
+      ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">${navIcon("students")}ทะเบียนนักเรียน</a>` : ""}
+      ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">${navIcon("finance")}การเงิน/ใบเสร็จ</a>` : ""}
+      ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">${navIcon("reports")}รายงาน</a>` : ""}
+      ${isAdmin ? `<a href="/users.html" class="${activePage === "users" ? "active" : ""}">${navIcon("users")}ผู้ใช้งาน</a>` : ""}
     </nav>
     <div class="user-info">
       <span>${Auth.getFullName() || ""} (${Auth.getRole() || ""})</span>
       <button class="secondary" onclick="Auth.logout()">ออกจากระบบ</button>
     </div>
   `;
+}
+
+function renderPageHeader(target, { eyebrow, title, subtitle, actionHtml }) {
+  const el = typeof target === "string" ? document.getElementById(target) : target;
+  if (!el) return;
+  el.innerHTML = `
+    <div class="heading">
+      ${eyebrow ? `<span class="eyebrow">${eyebrow}</span>` : ""}
+      <h1>${title}</h1>
+      ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}
+    </div>
+    ${actionHtml ? `<div class="actions">${actionHtml}</div>` : ""}
+  `;
+  el.className = "page-header";
+}
+
+function emptyStateHtml(title, hint) {
+  return `<div class="empty-state">
+    <svg class="empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 6 4h12l3 6"/><path d="M3 10v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8"/><path d="M3 10h6a3 3 0 0 0 6 0h6"/></svg>
+    <div class="empty-title">${title}</div>
+    ${hint ? `<div class="empty-hint">${hint}</div>` : ""}
+  </div>`;
 }
 
 function formatMoney(value) {

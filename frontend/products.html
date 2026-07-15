@@ -1,24 +1,26 @@
-<title>จัดการสินค้า — ระบบขายขนม</title>
+<title>จัดการสินค้า — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
 
 <div class="container">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
-    <h3 style="margin-top:0">เพิ่มสินค้าใหม่</h3>
+    <h3 class="section-title">เพิ่มสินค้าใหม่</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
-      <div><label>บาร์โค้ด</label><input id="new-barcode" /></div>
+      <div><label>บาร์โค้ด</label><input id="new-barcode" class="money" /></div>
       <div><label>ชื่อสินค้า</label><input id="new-name" /></div>
       <div><label>หมวดหมู่</label><input id="new-category" placeholder="เช่น เครื่องดื่ม" /></div>
       <div><label>หน่วย</label><input id="new-unit" value="ชิ้น" /></div>
-      <div><label>ราคา</label><input id="new-price" type="number" min="0" step="0.01" /></div>
-      <div><label>ราคาสมาชิก (จ่ายด้วยเงินในบัญชี)</label><input id="new-member-price" type="number" min="0" step="0.01" /></div>
+      <div><label>ราคา</label><input id="new-price" class="money" type="number" min="0" step="0.01" /></div>
+      <div><label>ราคาสมาชิก (จ่ายด้วยเงินในบัญชี)</label><input id="new-member-price" class="money" type="number" min="0" step="0.01" /></div>
       <div><label>จำนวนคงเหลือ</label><input id="new-stock" type="number" min="0" step="1" /></div>
       <div><label>แจ้งเตือนเมื่อคงเหลือต่ำกว่า</label><input id="new-threshold" type="number" min="0" step="1" value="10" /></div>
     </div>
@@ -26,14 +28,23 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">รายการสินค้าทั้งหมด</h3>
+    <h3 class="section-title">รายการสินค้าทั้งหมด</h3>
     <p style="color:var(--text-muted);font-size:0.85rem;margin-top:0">แถวสีแดงหมายถึงสินค้าใกล้หมด (คงเหลือ ≤ ค่าแจ้งเตือน)</p>
-    <label>กรองตามหมวดหมู่</label>
-    <select id="category-filter" onchange="renderProducts()" style="max-width:220px">
-      <option value="">ทุกหมวดหมู่</option>
-    </select>
+    <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap">
+      <div><label>กรองตามหมวดหมู่</label>
+        <select id="category-filter" onchange="renderProducts()" style="max-width:220px">
+          <option value="">ทุกหมวดหมู่</option>
+        </select>
+      </div>
+      <button class="secondary" onclick="toggleStockCountMode()" id="stock-count-toggle">เริ่มตรวจนับสต๊อก</button>
+      <button class="secondary" onclick="printBarcodes()">พิมพ์บาร์โค้ด (ตามตัวกรอง)</button>
+    </div>
+    <div id="stock-count-actions" hidden style="margin-top:12px">
+      <button onclick="saveStockCount()">บันทึกผลตรวจนับ</button>
+      <button class="secondary" onclick="toggleStockCountMode()">ยกเลิก</button>
+    </div>
     <table>
-      <thead>
+      <thead id="product-thead">
         <tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>หมวดหมู่</th><th>ราคา</th><th>ราคาสมาชิก</th><th>คงเหลือ</th><th>แจ้งเตือนเมื่อต่ำกว่า</th><th></th></tr>
       </thead>
       <tbody id="product-body"></tbody>
@@ -45,6 +56,11 @@
 <script>
   Auth.requireLogin();
   renderTopbar("products");
+  renderPageHeader("page-header", {
+    eyebrow: "คลังสินค้า",
+    title: "จัดการสินค้า",
+    subtitle: "เพิ่ม แก้ไข และตรวจนับสินค้าในร้าน",
+  });
 
   if (Auth.getRole() !== "admin") {
     document.querySelector(".container").innerHTML =
@@ -54,6 +70,7 @@
   }
 
   let allProducts = [];
+  let stockCountMode = false;
 
   async function loadProducts() {
     allProducts = await Api.get("/products");
@@ -70,25 +87,103 @@
     select.value = current;
   }
 
-  function renderProducts() {
+  function currentFilteredProducts() {
     const filter = document.getElementById("category-filter").value;
-    const products = filter ? allProducts.filter((p) => p.category === filter) : allProducts;
+    return filter ? allProducts.filter((p) => p.category === filter) : allProducts;
+  }
+
+  function renderProducts() {
+    const products = currentFilteredProducts();
     const tbody = document.getElementById("product-body");
+    const thead = document.getElementById("product-thead");
+
+    if (stockCountMode) {
+      thead.innerHTML = "<tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>ในระบบ</th><th>นับได้จริง</th><th>ผลต่าง</th></tr>";
+      tbody.innerHTML = products
+        .map(
+          (p) => `
+        <tr data-id="${p.id}">
+          <td class="money">${p.barcode}</td>
+          <td>${p.name}</td>
+          <td>${p.stock_qty}</td>
+          <td><input class="qty-input" style="width:80px" type="number" min="0" step="1" value="${p.stock_qty}" id="count-${p.id}" oninput="updateCountDiff(${p.id})" /></td>
+          <td id="diff-${p.id}">0</td>
+        </tr>`
+        )
+        .join("");
+      return;
+    }
+
+    thead.innerHTML =
+      "<tr><th>บาร์โค้ด</th><th>ชื่อสินค้า</th><th>หมวดหมู่</th><th>ราคา</th><th>ราคาสมาชิก</th><th>คงเหลือ</th><th>แจ้งเตือนเมื่อต่ำกว่า</th><th></th></tr>";
     tbody.innerHTML = products
       .map(
         (p) => `
       <tr data-id="${p.id}" style="${p.stock_qty <= p.low_stock_threshold ? "background:#fceef4" : ""}">
-        <td>${p.barcode}</td>
+        <td class="money">${p.barcode}</td>
         <td>${p.name}${p.stock_qty <= p.low_stock_threshold ? ' <span class="pill voided">ใกล้หมด</span>' : ""}</td>
         <td><input class="qty-input" style="width:100px" value="${p.category ?? ""}" id="category-${p.id}" /></td>
-        <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.price}" id="price-${p.id}" /></td>
-        <td><input class="qty-input" style="width:80px" type="number" min="0" step="0.01" value="${p.member_price}" id="member-price-${p.id}" /></td>
+        <td><input class="qty-input money" style="width:80px" type="number" min="0" step="0.01" value="${p.price}" id="price-${p.id}" /></td>
+        <td><input class="qty-input money" style="width:80px" type="number" min="0" step="0.01" value="${p.member_price}" id="member-price-${p.id}" /></td>
         <td><input class="qty-input" style="width:70px" type="number" min="0" step="1" value="${p.stock_qty}" id="stock-${p.id}" /></td>
         <td><input class="qty-input" style="width:70px" type="number" min="0" step="1" value="${p.low_stock_threshold}" id="threshold-${p.id}" /></td>
-        <td class="row-actions"><button onclick="saveProduct(${p.id})">บันทึก</button></td>
+        <td class="row-actions"><button onclick="saveProduct(${p.id})">บันทึก</button> <button class="secondary" onclick="printBarcodes([${p.id}])">บาร์โค้ด</button></td>
       </tr>`
       )
       .join("");
+  }
+
+  function updateCountDiff(id) {
+    const product = allProducts.find((p) => p.id === id);
+    const counted = Number(document.getElementById(`count-${id}`).value || 0);
+    const diff = counted - product.stock_qty;
+    const cell = document.getElementById(`diff-${id}`);
+    cell.textContent = diff > 0 ? `+${diff}` : `${diff}`;
+    cell.style.color = diff === 0 ? "" : diff > 0 ? "var(--success)" : "var(--danger)";
+  }
+
+  function toggleStockCountMode() {
+    stockCountMode = !stockCountMode;
+    document.getElementById("stock-count-toggle").textContent = stockCountMode ? "ปิดโหมดตรวจนับ" : "เริ่มตรวจนับสต๊อก";
+    document.getElementById("stock-count-actions").hidden = !stockCountMode;
+    renderProducts();
+  }
+
+  async function saveStockCount() {
+    const products = currentFilteredProducts();
+    const changes = [];
+    for (const p of products) {
+      const input = document.getElementById(`count-${p.id}`);
+      if (!input) continue;
+      const counted = Number(input.value || 0);
+      if (counted !== p.stock_qty) changes.push({ id: p.id, name: p.name, from: p.stock_qty, to: counted });
+    }
+    if (changes.length === 0) {
+      showMessage("ไม่มีรายการที่จำนวนต่างจากในระบบ", "success");
+      toggleStockCountMode();
+      return;
+    }
+    try {
+      for (const c of changes) {
+        await Api.put(`/products/${c.id}`, { stock_qty: c.to });
+      }
+      showMessage(`บันทึกผลตรวจนับสำเร็จ ปรับ ${changes.length} รายการ: ${changes.map((c) => `${c.name} (${c.from} → ${c.to})`).join(", ")}`, "success");
+      stockCountMode = false;
+      document.getElementById("stock-count-toggle").textContent = "เริ่มตรวจนับสต๊อก";
+      document.getElementById("stock-count-actions").hidden = true;
+      await loadProducts();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  function printBarcodes(ids) {
+    const list = ids || currentFilteredProducts().map((p) => p.id);
+    if (list.length === 0) {
+      showMessage("ไม่มีสินค้าให้พิมพ์บาร์โค้ด", "error");
+      return;
+    }
+    window.open(`/barcode-print.html?ids=${list.join(",")}`, "_blank");
   }
 
   async function createProduct() {

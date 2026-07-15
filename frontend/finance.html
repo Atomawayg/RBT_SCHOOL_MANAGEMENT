@@ -1,17 +1,19 @@
-<title>การเงิน/ใบเสร็จ — ระบบขายขนม</title>
+<title>การเงิน/ใบเสร็จ — ระบบโรงเรียนอนุบาลรัตนบัณฑิต</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
 <div class="topbar" id="topbar"></div>
 
 <div class="container">
+  <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
-    <h3 style="margin-top:0">ออกใบเสร็จ</h3>
+    <h3 class="section-title">ออกใบเสร็จ</h3>
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end">
       <div><label>รหัสนักเรียน</label><input id="rc-student-code" onchange="lookupStudent()" /></div>
@@ -35,7 +37,51 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">ภาคเรียน</h3>
+    <h3 class="section-title">ยอดค้างชำระ</h3>
+
+    <p style="margin-top:0;color:var(--text-muted)">ตั้งรายการค่าใช้จ่ายที่นักเรียนยังไม่ได้ชำระไว้ล่วงหน้า แล้วมารับชำระ (เต็มจำนวนหรือบางส่วน พร้อมส่วนลดได้) ทีหลัง</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;align-items:end">
+      <div><label>รหัสนักเรียน</label><input id="chg-new-student-code" /></div>
+      <div><label>ประเภทค่าใช้จ่าย</label><select id="chg-new-fee-type" onchange="prefillChargeAmount()"></select></div>
+      <div><label>ภาคเรียน (ถ้ามี)</label><select id="chg-new-term"></select></div>
+      <div><label>จำนวนเงิน (บาท)</label><input id="chg-new-amount" class="money" type="number" min="0" step="0.01" /></div>
+    </div>
+    <div style="margin-top:12px"><label>รายละเอียด (ถ้าไม่กรอกจะใช้ชื่อประเภทค่าใช้จ่าย)</label><input id="chg-new-desc" /></div>
+    <button style="margin-top:12px" onclick="createCharge()">+ เพิ่มรายการค้างชำระ</button>
+
+    <hr style="margin:24px 0;border:none;border-top:1px solid var(--border)" />
+
+    <h4 style="margin:0 0 12px">ค้นหา/รับชำระ</h4>
+    <div style="display:grid;grid-template-columns:2fr auto;gap:12px;align-items:end">
+      <div><label>รหัสนักเรียน</label><input id="chg-search-code" /></div>
+      <button class="secondary" onclick="searchCharges()">ค้นหา</button>
+    </div>
+    <div id="chg-student-info"></div>
+
+    <table style="margin-top:16px" id="chg-table" hidden>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="chg-select-all" style="width:auto" onchange="toggleAllCharges(this.checked)" /></th>
+          <th>รายการ</th><th>ยอดเต็ม</th><th>ชำระแล้ว</th><th>ค้างชำระ</th><th>ส่วนลด</th><th>รับชำระ</th><th>สถานะ</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="chg-body"></tbody>
+    </table>
+
+    <div id="chg-pay-panel" hidden style="margin-top:16px">
+      <div class="cart-total-row"><span>รวมส่วนลด</span><span id="chg-total-discount">0.00 บาท</span></div>
+      <div class="cart-total-row"><span>รวมรับชำระ</span><span id="chg-total-pay">0.00 บาท</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:8px">
+        <div><label>รับเงินสด</label><input id="chg-received" class="money" type="number" min="0" step="0.01" oninput="renderChargeSummary()" /></div>
+        <div><label>เงินทอน</label><input id="chg-change" class="money" disabled /></div>
+      </div>
+      <button style="width:100%;margin-top:12px" onclick="submitChargePayment()">รับชำระ</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3 class="section-title">ภาคเรียน</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
       <div><label>ชื่อภาคเรียน</label><input id="new-term-name" placeholder="เช่น 1/2568" /></div>
       <div><label>วันเริ่มต้น</label><input id="new-term-start" type="date" /></div>
@@ -50,10 +96,10 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">ประเภทค่าใช้จ่าย</h3>
+    <h3 class="section-title">ประเภทค่าใช้จ่าย</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end">
       <div><label>ชื่อรายการ</label><input id="new-fee-name" /></div>
-      <div><label>ราคา/หน่วย (บาท)</label><input id="new-fee-price" type="number" min="0" step="0.01" /></div>
+      <div><label>ราคา/หน่วย (บาท)</label><input id="new-fee-price" class="money" type="number" min="0" step="0.01" /></div>
       <div>
         <label style="display:inline-flex;align-items:center;gap:6px">
           <input type="checkbox" id="new-fee-per-day" style="width:auto;margin-bottom:0" />
@@ -70,7 +116,7 @@
   </div>
 
   <div class="card" style="margin-top:20px">
-    <h3 style="margin-top:0">ใบเสร็จล่าสุด</h3>
+    <h3 class="section-title">ใบเสร็จล่าสุด</h3>
     <table>
       <thead><tr><th>เลขที่ใบเสร็จ</th><th>วันที่</th><th>นักเรียน</th><th>ยอดรวม</th><th>สถานะ</th><th></th></tr></thead>
       <tbody id="receipts-body"></tbody>
@@ -82,6 +128,11 @@
 <script>
   Auth.requireLogin();
   renderTopbar("finance");
+  renderPageHeader("page-header", {
+    eyebrow: "การเงิน",
+    title: "การเงิน / ใบเสร็จ",
+    subtitle: "ออกใบเสร็จ จัดการยอดค้างชำระ และภาคเรียน",
+  });
 
   if (Auth.getRole() !== "admin") {
     document.querySelector(".container").innerHTML =
@@ -97,11 +148,15 @@
 
   init();
 
+  let charges = [];
+  let chargeStudent = null;
+
   async function init() {
     await Promise.all([loadFeeTypes(), loadTerms()]);
     addLine();
     loadReceipts();
     document.getElementById("rc-from-date").valueAsDate = new Date();
+    populateChargeFormSelects();
   }
 
   // --- Student lookup ---
@@ -157,7 +212,8 @@
       await Api.post("/finance/terms", payload);
       showMessage("เพิ่มภาคเรียนสำเร็จ", "success");
       ["new-term-name", "new-term-start", "new-term-end"].forEach((id) => (document.getElementById(id).value = ""));
-      loadTerms();
+      await loadTerms();
+      populateChargeFormSelects();
     } catch (err) {
       showMessage(err.message, "error");
     }
@@ -190,7 +246,7 @@
         (f) => `
       <tr>
         <td>${f.name}</td>
-        <td>${formatMoney(f.unit_price)}</td>
+        <td class="money">${formatMoney(f.unit_price)}</td>
         <td>${f.is_per_day ? "ใช่" : "ไม่ใช่"}</td>
       </tr>`
       )
@@ -215,6 +271,7 @@
       document.getElementById("new-fee-per-day").checked = false;
       await loadFeeTypes();
       renderLines();
+      populateChargeFormSelects();
     } catch (err) {
       showMessage(err.message, "error");
     }
@@ -263,18 +320,18 @@
               .join("")}
           </select>
         </td>
-        <td>${feeType ? formatMoney(feeType.unit_price) : "-"}</td>
+        <td class="money">${feeType ? formatMoney(feeType.unit_price) : "-"}</td>
         <td>
           <input class="qty-input" style="width:60px" type="number" min="1" step="1" value="${line.qty_days}"
                  onchange="updateLine(${index}, 'qty_days', this.value)" />
           ${feeType && feeType.is_per_day && lastCalculatedDays != null ? `<button class="secondary" style="padding:2px 8px;font-size:0.78rem" onclick="useCalculatedDays(${index})">ใช้ ${lastCalculatedDays} วัน</button>` : ""}
         </td>
-        <td>${formatMoney(lineTotal)}</td>
+        <td class="money">${formatMoney(lineTotal)}</td>
         <td class="row-actions"><button class="danger" onclick="removeLine(${index})">ลบ</button></td>
       </tr>`;
       })
       .join("");
-    document.getElementById("rc-total").textContent = `${formatMoney(total)} บาท`;
+    document.getElementById("rc-total").innerHTML = `<span class="money">${formatMoney(total)}</span> บาท`;
   }
 
   async function submitReceipt() {
@@ -293,7 +350,7 @@
     };
     try {
       const receipt = await Api.post("/finance/receipts", payload);
-      showMessage(`ออกใบเสร็จสำเร็จ เลขที่ ${receipt.receipt_no}`, "success");
+      showMessage(`ออกใบเสร็จสำเร็จ เลขที่ <span class="money">${receipt.receipt_no}</span>`, "success");
       receiptLines = [];
       addLine();
       loadReceipts();
@@ -310,10 +367,10 @@
       .map(
         (r) => `
       <tr>
-        <td>${r.receipt_no}</td>
+        <td class="money">${r.receipt_no}</td>
         <td>${new Date(r.created_at).toLocaleString("th-TH")}</td>
         <td>${r.student.full_name}</td>
-        <td>${formatMoney(r.total)}</td>
+        <td class="money">${formatMoney(r.total)}</td>
         <td><span class="pill ${r.status === "voided" ? "voided" : "cash"}" ${r.void_reason ? `title="เหตุผล: ${r.void_reason}"` : ""}>${r.status === "voided" ? "ยกเลิกแล้ว" : "ออกแล้ว"}</span></td>
         <td class="row-actions">
           <a href="/receipt-print.html?id=${r.id}" target="_blank"><button class="secondary">พิมพ์</button></a>
@@ -334,6 +391,179 @@
     try {
       await Api.post(`/finance/receipts/${id}/void`, { reason });
       loadReceipts();
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  // --- Charges (ยอดค้างชำระ) ---
+  function populateChargeFormSelects() {
+    document.getElementById("chg-new-fee-type").innerHTML = feeTypes
+      .map((f) => `<option value="${f.id}">${f.name}</option>`)
+      .join("");
+    document.getElementById("chg-new-term").innerHTML =
+      '<option value="">— ไม่ระบุ —</option>' + terms.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+    prefillChargeAmount();
+  }
+
+  function prefillChargeAmount() {
+    const feeTypeId = Number(document.getElementById("chg-new-fee-type").value);
+    const feeType = feeTypes.find((f) => f.id === feeTypeId);
+    if (feeType) document.getElementById("chg-new-amount").value = feeType.unit_price;
+  }
+
+  async function createCharge() {
+    const payload = {
+      student_code: document.getElementById("chg-new-student-code").value.trim(),
+      fee_type_id: Number(document.getElementById("chg-new-fee-type").value),
+      term_id: document.getElementById("chg-new-term").value ? Number(document.getElementById("chg-new-term").value) : null,
+      description: document.getElementById("chg-new-desc").value.trim() || null,
+      amount: Number(document.getElementById("chg-new-amount").value || 0),
+    };
+    if (!payload.student_code || payload.amount <= 0) {
+      showMessage("กรุณากรอกรหัสนักเรียนและจำนวนเงินให้ถูกต้อง", "error");
+      return;
+    }
+    try {
+      await Api.post("/finance/charges", payload);
+      showMessage("เพิ่มรายการค้างชำระสำเร็จ", "success");
+      document.getElementById("chg-new-desc").value = "";
+      if (document.getElementById("chg-search-code").value.trim() === payload.student_code) {
+        searchCharges();
+      }
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function searchCharges() {
+    const code = document.getElementById("chg-search-code").value.trim();
+    const infoBox = document.getElementById("chg-student-info");
+    chargeStudent = null;
+    charges = [];
+    if (!code) {
+      infoBox.innerHTML = "";
+      document.getElementById("chg-table").hidden = true;
+      document.getElementById("chg-pay-panel").hidden = true;
+      return;
+    }
+    try {
+      chargeStudent = await Api.get(`/students/${encodeURIComponent(code)}`);
+      infoBox.innerHTML = `<div class="success-box">${chargeStudent.full_name} (${chargeStudent.class_level}/${chargeStudent.class_room})</div>`;
+      charges = await Api.get(`/finance/charges/student/${encodeURIComponent(code)}`);
+      renderChargeRows();
+      document.getElementById("chg-table").hidden = false;
+    } catch (err) {
+      infoBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+      document.getElementById("chg-table").hidden = true;
+      document.getElementById("chg-pay-panel").hidden = true;
+    }
+  }
+
+  function chargeRemaining(c) {
+    return Math.round((Number(c.amount) - Number(c.amount_paid)) * 100) / 100;
+  }
+
+  const chargeStatusLabel = { unpaid: "ค้างชำระ", partial: "ชำระบางส่วน", paid: "ชำระครบแล้ว", voided: "ยกเลิกแล้ว" };
+
+  function renderChargeRows() {
+    document.getElementById("chg-body").innerHTML = charges
+      .map((c) => {
+        const remaining = chargeRemaining(c);
+        const payable = c.status === "unpaid" || c.status === "partial";
+        return `
+      <tr data-charge-id="${c.id}">
+        <td>${payable ? `<input type="checkbox" class="chg-check" style="width:auto" onchange="renderChargeSummary()" />` : ""}</td>
+        <td>${c.description}${c.void_reason ? ` <span title="เหตุผล: ${c.void_reason}">(ยกเลิก)</span>` : ""}</td>
+        <td class="money">${formatMoney(c.amount)}</td>
+        <td class="money">${formatMoney(c.amount_paid)}</td>
+        <td class="money">${formatMoney(remaining)}</td>
+        <td>${payable ? `<input type="number" class="qty-input chg-discount money" style="width:80px" min="0" max="${remaining}" step="0.01" value="0" oninput="onChargeDiscountChange(this)" />` : "-"}</td>
+        <td>${payable ? `<input type="number" class="qty-input chg-pay money" style="width:90px" min="0" max="${remaining}" step="0.01" value="${remaining}" oninput="renderChargeSummary()" />` : "-"}</td>
+        <td><span class="pill ${c.status === "paid" ? "cash" : c.status === "voided" ? "voided" : ""}">${chargeStatusLabel[c.status]}</span></td>
+        <td class="row-actions">${c.status === "unpaid" && Number(c.amount_paid) === 0 ? `<button class="danger" onclick="voidCharge(${c.id})">ยกเลิก</button>` : ""}</td>
+      </tr>`;
+      })
+      .join("");
+    renderChargeSummary();
+  }
+
+  function toggleAllCharges(checked) {
+    document.querySelectorAll(".chg-check").forEach((cb) => {
+      cb.checked = checked;
+    });
+    renderChargeSummary();
+  }
+
+  function onChargeDiscountChange(input) {
+    const row = input.closest("tr");
+    const payInput = row.querySelector(".chg-pay");
+    const remaining = Number(payInput.max);
+    const discount = Math.min(Number(input.value || 0), remaining);
+    payInput.max = remaining - discount;
+    if (Number(payInput.value) > remaining - discount) payInput.value = remaining - discount;
+    renderChargeSummary();
+  }
+
+  function renderChargeSummary() {
+    let totalPay = 0;
+    let totalDiscount = 0;
+    let anyChecked = false;
+    document.querySelectorAll("#chg-body tr").forEach((row) => {
+      const check = row.querySelector(".chg-check");
+      if (!check || !check.checked) return;
+      anyChecked = true;
+      totalPay += Number(row.querySelector(".chg-pay").value || 0);
+      totalDiscount += Number(row.querySelector(".chg-discount").value || 0);
+    });
+    document.getElementById("chg-pay-panel").hidden = !anyChecked;
+    document.getElementById("chg-total-pay").innerHTML = `<span class="money">${formatMoney(totalPay)}</span> บาท`;
+    document.getElementById("chg-total-discount").innerHTML = `<span class="money">${formatMoney(totalDiscount)}</span> บาท`;
+    const received = Number(document.getElementById("chg-received").value || 0);
+    document.getElementById("chg-change").value = formatMoney(Math.max(0, received - totalPay));
+  }
+
+  async function submitChargePayment() {
+    const lines = [];
+    document.querySelectorAll("#chg-body tr").forEach((row) => {
+      const check = row.querySelector(".chg-check");
+      if (!check || !check.checked) return;
+      const chargeId = Number(row.dataset.chargeId);
+      const payAmount = Number(row.querySelector(".chg-pay").value || 0);
+      const discount = Number(row.querySelector(".chg-discount").value || 0);
+      if (payAmount > 0 || discount > 0) lines.push({ charge_id: chargeId, pay_amount: payAmount, discount });
+    });
+    if (lines.length === 0) {
+      showMessage("กรุณาเลือกรายการที่จะรับชำระอย่างน้อย 1 รายการ", "error");
+      return;
+    }
+    const receivedAmount = Number(document.getElementById("chg-received").value || 0);
+    try {
+      const receipt = await Api.post("/finance/charges/pay", {
+        lines,
+        payment_method: "cash",
+        received_amount: receivedAmount,
+      });
+      showMessage(`รับชำระสำเร็จ ออกใบเสร็จเลขที่ <span class="money">${receipt.receipt_no}</span>`, "success");
+      document.getElementById("chg-received").value = "";
+      loadReceipts();
+      searchCharges();
+      window.open(`/receipt-print.html?id=${receipt.id}`, "_blank");
+    } catch (err) {
+      showMessage(err.message, "error");
+    }
+  }
+
+  async function voidCharge(id) {
+    const reason = window.prompt("ระบุเหตุผลที่ยกเลิกรายการค้างชำระนี้:");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      showMessage("กรุณาระบุเหตุผลที่ยกเลิกรายการ", "error");
+      return;
+    }
+    try {
+      await Api.post(`/finance/charges/${id}/void`, { reason });
+      searchCharges();
     } catch (err) {
       showMessage(err.message, "error");
     }
