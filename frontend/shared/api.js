@@ -154,26 +154,48 @@ function navIcon(name) {
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NAV_ICONS[name] || ""}</svg>`;
 }
 
+function brandHtml() {
+  return `<img src="/shared/logo.png" alt="โลโก้โรงเรียนอนุบาลรัตนบัณฑิต" class="brand-logo" /><span class="brand-text"><span class="brand-name">รัตนบัณฑิต</span><span class="brand-sub">โรงเรียนอนุบาล</span></span>`;
+}
+
+function navLinksHtml(activePage) {
+  const isAdmin = Auth.getRole() === "admin";
+  return `
+    ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">${navIcon("dashboard")}แดชบอร์ด</a>` : ""}
+    <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">${navIcon("pos")}ขายหน้าร้าน</a>
+    <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">${navIcon("topup")}เติมเงิน</a>
+    ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">${navIcon("products")}จัดการสินค้า</a>` : ""}
+    ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">${navIcon("students")}ทะเบียนนักเรียน</a>` : ""}
+    ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">${navIcon("finance")}การเงิน/ใบเสร็จ</a>` : ""}
+    ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">${navIcon("reports")}รายงาน</a>` : ""}
+    ${isAdmin ? `<a href="/users.html" class="${activePage === "users" ? "active" : ""}">${navIcon("users")}ผู้ใช้งาน</a>` : ""}
+  `;
+}
+
+function userInfoHtml() {
+  return `
+    <span>${Auth.getFullName() || ""} (${Auth.getRole() || ""})</span>
+    <button class="secondary" onclick="Auth.logout()">ออกจากระบบ</button>
+  `;
+}
+
 function renderTopbar(activePage) {
   const el = document.getElementById("topbar");
   if (!el) return;
-  const isAdmin = Auth.getRole() === "admin";
   el.innerHTML = `
-    <div class="brand"><img src="/shared/logo.png" alt="โลโก้โรงเรียนอนุบาลรัตนบัณฑิต" class="brand-logo" />ระบบโรงเรียนอนุบาลรัตนบัณฑิต</div>
-    <nav>
-      ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">${navIcon("dashboard")}แดชบอร์ด</a>` : ""}
-      <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">${navIcon("pos")}ขายหน้าร้าน</a>
-      <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">${navIcon("topup")}เติมเงิน</a>
-      ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">${navIcon("products")}จัดการสินค้า</a>` : ""}
-      ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">${navIcon("students")}ทะเบียนนักเรียน</a>` : ""}
-      ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">${navIcon("finance")}การเงิน/ใบเสร็จ</a>` : ""}
-      ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">${navIcon("reports")}รายงาน</a>` : ""}
-      ${isAdmin ? `<a href="/users.html" class="${activePage === "users" ? "active" : ""}">${navIcon("users")}ผู้ใช้งาน</a>` : ""}
-    </nav>
-    <div class="user-info">
-      <span>${Auth.getFullName() || ""} (${Auth.getRole() || ""})</span>
-      <button class="secondary" onclick="Auth.logout()">ออกจากระบบ</button>
-    </div>
+    <div class="brand">${brandHtml()}</div>
+    <nav>${navLinksHtml(activePage)}</nav>
+    <div class="user-info">${userInfoHtml()}</div>
+  `;
+}
+
+function renderSidebar(activePage) {
+  const el = document.getElementById("sidebar");
+  if (!el) return;
+  el.innerHTML = `
+    <div class="brand">${brandHtml()}</div>
+    <nav>${navLinksHtml(activePage)}</nav>
+    <div class="user-info">${userInfoHtml()}</div>
   `;
 }
 

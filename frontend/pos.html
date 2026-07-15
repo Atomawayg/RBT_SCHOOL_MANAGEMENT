@@ -6,74 +6,86 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
-<div class="topbar" id="topbar"></div>
+<div class="app-shell">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
 
-<div class="container">
-  <div id="page-header"></div>
-  <div id="message"></div>
+    <div class="container">
+      <div id="page-header"></div>
+      <div id="message"></div>
 
-  <div class="pos-layout">
-    <!-- Left: product search + list -->
-    <div class="card">
-      <label for="barcode">สแกน/พิมพ์บาร์โค้ด แล้วกด Enter</label>
-      <input id="barcode" placeholder="เช่น 8850001000019" autofocus />
+      <div class="pos-screen">
+        <div class="col">
+          <div class="card">
+            <label for="student-code">รหัสนักเรียน</label>
+            <input id="student-code" class="student-code-input" placeholder="เช่น 10001" autofocus />
+            <div id="student-banner"></div>
+          </div>
 
-      <h3 class="section-title">รายการสินค้า</h3>
-      <select id="category-filter" onchange="renderProductList()" style="max-width:220px">
-        <option value="">ทุกหมวดหมู่</option>
-      </select>
-      <table>
-        <thead>
-          <tr><th>สินค้า</th><th>ราคา</th><th>คงเหลือ</th><th></th></tr>
-        </thead>
-        <tbody id="product-list"></tbody>
-      </table>
-    </div>
+          <div class="card" id="student-history-card" hidden>
+            <h3 class="section-title">ประวัติการซื้อของนักเรียน</h3>
+            <div class="scroll-table" style="max-height:110px">
+              <table>
+                <thead>
+                  <tr><th>เวลา</th><th>รายการ</th><th>จำนวนเงิน</th><th>คงเหลือ</th></tr>
+                </thead>
+                <tbody id="student-history-body"></tbody>
+              </table>
+            </div>
+          </div>
 
-    <!-- Right: cart + checkout -->
-    <div class="card">
-      <h3 class="section-title">ตะกร้า</h3>
-      <table>
-        <thead>
-          <tr><th>สินค้า</th><th>จำนวน</th><th>รวม</th><th></th></tr>
-        </thead>
-        <tbody id="cart-body"></tbody>
-      </table>
-      <div class="cart-total-row">
-        <span>ยอดรวม</span>
-        <span id="cart-total" class="money">0.00</span>
+          <div class="card">
+            <label for="barcode">สแกน/พิมพ์บาร์โค้ด แล้วกด Enter</label>
+            <input id="barcode" placeholder="สแกนรหัสนักเรียนก่อน" disabled />
+          </div>
+
+          <button id="btn-checkout" style="width:100%" onclick="openConfirmModal()" disabled>ยืนยันการขาย (F8)</button>
+        </div>
+
+        <div class="col">
+          <div class="card">
+            <h3 class="section-title">ตะกร้า</h3>
+            <div class="scroll-table" style="max-height:200px">
+              <table>
+                <thead>
+                  <tr><th>สินค้า</th><th>จำนวน</th><th>รวม</th><th></th></tr>
+                </thead>
+                <tbody id="cart-body"></tbody>
+              </table>
+            </div>
+            <div class="cart-total-row">
+              <span>ยอดรวม</span>
+              <span id="cart-total" class="money">0.00</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">ประวัติการขายวันนี้</h3>
+            <div class="scroll-table" style="max-height:160px">
+              <table>
+                <thead>
+                  <tr><th>เลขที่ใบเสร็จ</th><th>เวลา</th><th>ยอดรวม</th><th>สถานะ</th><th></th></tr>
+                </thead>
+                <tbody id="sales-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="payment-toggle" style="margin-top:16px">
-        <button type="button" id="btn-pay-cash" class="selected" onclick="setPaymentMethod('cash')">เงินสด</button>
-        <button type="button" id="btn-pay-wallet" onclick="setPaymentMethod('wallet')">เงินในบัญชีนักเรียน</button>
-      </div>
-
-      <div id="cash-panel">
-        <label for="received">รับเงินมา</label>
-        <input id="received" type="number" min="0" step="0.01" oninput="renderCart()" />
-        <div id="change-display" style="color:var(--text-muted);font-size:0.9rem;margin-top:-10px;margin-bottom:16px"></div>
-      </div>
-
-      <div id="wallet-panel" style="display:none">
-        <label for="student-code">รหัสนักเรียน</label>
-        <input id="student-code" placeholder="เช่น 10001" onchange="lookupStudent()" />
-        <div id="student-info"></div>
-        <div id="student-history"></div>
-      </div>
-
-      <button id="btn-checkout" style="width:100%" onclick="checkout()" disabled>ชำระเงิน</button>
     </div>
   </div>
+</div>
 
-  <div class="card" style="margin-top:20px">
-    <h3 class="section-title">รายการขายล่าสุด</h3>
-    <table>
-      <thead>
-        <tr><th>เลขที่ใบเสร็จ</th><th>เวลา</th><th>ยอดรวม</th><th>ชำระโดย</th><th>สถานะ</th><th></th></tr>
-      </thead>
-      <tbody id="sales-body"></tbody>
-    </table>
+<div id="confirm-modal" class="modal-overlay" hidden>
+  <div class="modal-box">
+    <h3>ยืนยันการขาย</h3>
+    <div id="confirm-summary"></div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeConfirmModal()">ปิด</button>
+      <button onclick="submitSale()">ยืนยัน (F8)</button>
+    </div>
   </div>
 </div>
 
@@ -81,46 +93,22 @@
 <script>
   Auth.requireLogin();
   renderTopbar("pos");
+  renderSidebar("pos");
   renderPageHeader("page-header", {
     eyebrow: "หน้าร้าน",
     title: "ขายหน้าร้าน",
-    subtitle: "สแกนบาร์โค้ดหรือเลือกสินค้าเพื่อเริ่มขาย",
+    subtitle: "ใส่รหัสนักเรียนก่อน แล้วสแกนสินค้า กด F8 สองครั้งเพื่อยืนยัน",
   });
 
-  let products = [];
+  let products = []; // local cache of products already looked up by barcode this session
   let cart = []; // { product, qty }
-  let paymentMethod = "cash";
-  let currentStudent = null;
+  let currentStudent = null; // { code, balance, name }
+  let submitting = false;
 
   const walletTxnLabel = { topup: "เติมเงิน", purchase: "ซื้อสินค้า", refund: "คืนเงิน", adjustment: "ปรับปรุงยอด" };
 
-  async function loadProducts() {
-    products = await Api.get("/products");
-    const select = document.getElementById("category-filter");
-    const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
-    select.innerHTML =
-      '<option value="">ทุกหมวดหมู่</option>' + categories.map((c) => `<option value="${c}">${c}</option>`).join("");
-    renderProductList();
-  }
-
-  function renderProductList() {
-    const filter = document.getElementById("category-filter").value;
-    const filtered = filter ? products.filter((p) => p.category === filter) : products;
-    const tbody = document.getElementById("product-list");
-    tbody.innerHTML = filtered
-      .map(
-        (p) => `
-      <tr>
-        <td>${p.name}${p.stock_qty <= p.low_stock_threshold ? ' <span class="pill voided">ใกล้หมด</span>' : ""}</td>
-        <td class="money">${formatMoney(p.price)}</td>
-        <td>${p.stock_qty}</td>
-        <td class="row-actions"><button onclick="addToCart(${p.id})">เพิ่ม</button></td>
-      </tr>`
-      )
-      .join("");
-  }
-
   function addToCart(productId) {
+    if (!currentStudent) return;
     const product = products.find((p) => p.id === productId);
     if (!product) return;
     const existing = cart.find((line) => line.product.id === productId);
@@ -135,12 +123,11 @@
   document.getElementById("barcode").addEventListener("keydown", async (e) => {
     if (e.key !== "Enter") return;
     const code = e.target.value.trim();
-    if (!code) return;
+    if (!code || !currentStudent) return;
     try {
       const product = await Api.get(`/products/barcode/${encodeURIComponent(code)}`);
-      const existing = products.find((p) => p.id === product.id) || product;
       if (!products.find((p) => p.id === product.id)) products.push(product);
-      addToCart(existing.id);
+      addToCart(product.id);
       e.target.value = "";
       showMessage("", "");
     } catch (err) {
@@ -149,7 +136,11 @@
   });
 
   function unitPriceFor(product) {
-    return paymentMethod === "wallet" ? Number(product.member_price) : Number(product.price);
+    return Number(product.member_price);
+  }
+
+  function cartTotal() {
+    return cart.reduce((sum, line) => sum + unitPriceFor(line.product) * line.qty, 0);
   }
 
   function renderCart() {
@@ -167,35 +158,8 @@
       })
       .join("");
 
-    const total = cart.reduce((sum, line) => sum + unitPriceFor(line.product) * line.qty, 0);
-    document.getElementById("cart-total").textContent = formatMoney(total);
-
-    const received = Number(document.getElementById("received").value || 0);
-    const change = received - total;
-    document.getElementById("change-display").innerHTML =
-      paymentMethod === "cash" ? `เงินทอน: <span class="money">${formatMoney(Math.max(change, 0))}</span>` : "";
-
-    if (paymentMethod === "wallet" && currentStudent) {
-      const projected = currentStudent.balance - total;
-      const infoBox = document.getElementById("student-info");
-      let projectedRow = infoBox.querySelector(".projected-balance");
-      if (!projectedRow) {
-        projectedRow = document.createElement("div");
-        projectedRow.className = "projected-balance";
-        projectedRow.style.cssText = "margin-top:8px;font-size:0.9rem";
-        infoBox.appendChild(projectedRow);
-      }
-      projectedRow.innerHTML = `หลังชำระจะคงเหลือ: <b style="color:${projected < 0 ? "var(--danger)" : "var(--success)"}"><span class="money">${formatMoney(projected)}</span> บาท</b>`;
-    }
-
-    const btn = document.getElementById("btn-checkout");
-    if (cart.length === 0) {
-      btn.disabled = true;
-    } else if (paymentMethod === "cash") {
-      btn.disabled = received < total;
-    } else {
-      btn.disabled = !currentStudent || currentStudent.balance < total;
-    }
+    document.getElementById("cart-total").textContent = formatMoney(cartTotal());
+    document.getElementById("btn-checkout").disabled = cart.length === 0 || !currentStudent;
   }
 
   function updateQty(idx, value) {
@@ -209,118 +173,166 @@
     renderCart();
   }
 
-  function setPaymentMethod(method) {
-    paymentMethod = method;
-    document.getElementById("btn-pay-cash").classList.toggle("selected", method === "cash");
-    document.getElementById("btn-pay-wallet").classList.toggle("selected", method === "wallet");
-    document.getElementById("cash-panel").style.display = method === "cash" ? "block" : "none";
-    document.getElementById("wallet-panel").style.display = method === "wallet" ? "block" : "none";
-    renderCart();
+  function renderStudentHistory(transactions) {
+    const card = document.getElementById("student-history-card");
+    const tbody = document.getElementById("student-history-body");
+    if (!transactions || transactions.length === 0) {
+      card.hidden = true;
+      tbody.innerHTML = "";
+      return;
+    }
+    card.hidden = false;
+    tbody.innerHTML = transactions
+      .map(
+        (t) => `<tr>
+          <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
+          <td>${walletTxnLabel[t.type] || t.type}</td>
+          <td class="money">${t.type === "purchase" ? "-" : "+"}${formatMoney(Math.abs(t.amount))}</td>
+          <td class="money">${formatMoney(t.balance_after)}</td>
+        </tr>`
+      )
+      .join("");
   }
 
   async function lookupStudent() {
     const code = document.getElementById("student-code").value.trim();
-    const infoBox = document.getElementById("student-info");
+    const bannerBox = document.getElementById("student-banner");
+    const barcodeInput = document.getElementById("barcode");
     currentStudent = null;
+    barcodeInput.disabled = true;
+    barcodeInput.placeholder = "สแกนรหัสนักเรียนก่อน";
     if (!code) {
-      infoBox.innerHTML = "";
+      bannerBox.innerHTML = "";
+      renderStudentHistory([]);
       renderCart();
       return;
     }
     try {
       const wallet = await Api.get(`/wallet/${encodeURIComponent(code)}`);
-      currentStudent = { code, balance: Number(wallet.balance) };
+      currentStudent = { code, balance: Number(wallet.balance), name: wallet.student.full_name };
       const photoSrc = wallet.student.photo_filename
         ? `/uploads/students/${wallet.student.photo_filename}`
-        : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%23e2e5eb'/%3E%3C/svg%3E";
-      infoBox.innerHTML = `
-      <div class="balance-display" style="display:flex;gap:12px;align-items:center;text-align:left">
-        <img src="${photoSrc}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0" />
-        <div>
-          <div>${wallet.student.full_name} (${wallet.student.class_level}/${wallet.student.class_room})</div>
-          <div class="amount"><span class="money">${formatMoney(wallet.balance)}</span> บาท</div>
-        </div>
-      </div>`;
-
-      const historyBox = document.getElementById("student-history");
-      if (wallet.recent_transactions.length === 0) {
-        historyBox.innerHTML = "";
-      } else {
-        historyBox.innerHTML = `
-        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">รายการล่าสุด</div>
-        <table style="margin-top:4px">
-          <thead><tr><th>เวลา</th><th>รายการ</th><th>จำนวนเงิน</th><th>คงเหลือ</th></tr></thead>
-          <tbody>
-            ${wallet.recent_transactions
-              .map(
-                (t) => `<tr>
-                <td>${new Date(t.created_at).toLocaleString("th-TH")}</td>
-                <td>${walletTxnLabel[t.type] || t.type}</td>
-                <td class="money">${t.type === "purchase" ? "-" : "+"}${formatMoney(Math.abs(t.amount))}</td>
-                <td class="money">${formatMoney(t.balance_after)}</td>
-              </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>`;
-      }
+        : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='130'%3E%3Crect width='130' height='130' fill='%23e2e5eb'/%3E%3C/svg%3E";
+      bannerBox.innerHTML = `
+        <div class="student-banner">
+          <img src="${photoSrc}" alt="รูปนักเรียน" />
+          <div>
+            <div class="name">${wallet.student.full_name}</div>
+            <div class="class">${wallet.student.class_level}/${wallet.student.class_room} (รหัส ${wallet.student.student_code})</div>
+            <div class="balance-big"><span class="money">${formatMoney(wallet.balance)}</span></div>
+          </div>
+        </div>`;
+      renderStudentHistory(wallet.recent_transactions);
+      barcodeInput.disabled = false;
+      barcodeInput.placeholder = "เช่น 8850001000019";
+      barcodeInput.focus();
+      showMessage("", "");
     } catch (err) {
-      infoBox.innerHTML = `<div class="error-box">${err.message}</div>`;
-      document.getElementById("student-history").innerHTML = "";
+      bannerBox.innerHTML = `<div class="error-box">${err.message}</div>`;
+      renderStudentHistory([]);
     }
     renderCart();
   }
 
-  async function checkout() {
+  document.getElementById("student-code").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") lookupStudent();
+  });
+
+  function openConfirmModal() {
+    if (cart.length === 0 || !currentStudent) return;
+    const total = cartTotal();
+    const projected = currentStudent.balance - total;
+    const rows = cart
+      .map(
+        (line) =>
+          `<tr><td>${line.product.name}</td><td>${line.qty}</td><td class="money">${formatMoney(unitPriceFor(line.product) * line.qty)}</td></tr>`
+      )
+      .join("");
+    document.getElementById("confirm-summary").innerHTML = `
+      <table>
+        <thead><tr><th>สินค้า</th><th>จำนวน</th><th>รวม</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="cart-total-row"><span>ยอดรวม</span><span class="money">${formatMoney(total)}</span></div>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:0">
+        หลังชำระ ${currentStudent.name} จะเหลือ
+        <b class="money" style="color:${projected < 0 ? "var(--danger)" : "var(--success)"}">${formatMoney(projected)}</b> บาท
+      </p>
+    `;
+    document.getElementById("confirm-modal").hidden = false;
+  }
+
+  function closeConfirmModal() {
+    document.getElementById("confirm-modal").hidden = true;
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "F8") {
+      e.preventDefault();
+      const modal = document.getElementById("confirm-modal");
+      if (!modal.hidden) {
+        submitSale();
+      } else if (cart.length > 0 && currentStudent) {
+        openConfirmModal();
+      }
+    } else if (e.key === "Escape") {
+      const modal = document.getElementById("confirm-modal");
+      if (!modal.hidden) closeConfirmModal();
+    }
+  });
+
+  async function submitSale() {
+    if (submitting) return;
+    submitting = true;
     const body = {
       items: cart.map((line) => ({ product_id: line.product.id, qty: line.qty })),
-      payment_method: paymentMethod,
+      payment_method: "wallet",
+      student_code: currentStudent.code,
     };
-    if (paymentMethod === "cash") {
-      body.received_amount = Number(document.getElementById("received").value || 0);
-    } else {
-      body.student_code = currentStudent.code;
-    }
-
     try {
       const sale = await Api.post("/sales", body);
-      showMessage(
-        `ขายสำเร็จ เลขที่ใบเสร็จ <span class="money">${sale.receipt_no}</span> ${paymentMethod === "cash" ? `เงินทอน <span class="money">${formatMoney(sale.change_amount)}</span>` : ""}`,
-        "success"
-      );
+      closeConfirmModal();
+      showMessage(`ขายสำเร็จ เลขที่ใบเสร็จ <span class="money">${sale.receipt_no}</span>`, "success");
       cart = [];
-      document.getElementById("received").value = "";
-      document.getElementById("student-code").value = "";
-      document.getElementById("student-info").innerHTML = "";
-      document.getElementById("student-history").innerHTML = "";
+      products = [];
       currentStudent = null;
+      document.getElementById("student-code").value = "";
+      document.getElementById("student-banner").innerHTML = "";
+      document.getElementById("barcode").disabled = true;
+      document.getElementById("barcode").placeholder = "สแกนรหัสนักเรียนก่อน";
+      renderStudentHistory([]);
       renderCart();
-      loadProducts();
       loadRecentSales();
+      document.getElementById("student-code").focus();
     } catch (err) {
       showMessage(err.message, "error");
+    } finally {
+      submitting = false;
     }
   }
 
   async function loadRecentSales() {
     const sales = await Api.get("/sales");
+    const today = new Date().toDateString();
+    const todaySales = sales.filter((s) => new Date(s.created_at).toDateString() === today);
     const tbody = document.getElementById("sales-body");
-    tbody.innerHTML = sales
-      .slice(0, 15)
-      .map(
-        (s) => `
+    tbody.innerHTML = todaySales.length
+      ? todaySales
+          .slice(0, 30)
+          .map(
+            (s) => `
       <tr>
         <td class="money">${s.receipt_no}</td>
         <td>${new Date(s.created_at).toLocaleString("th-TH")}</td>
         <td class="money">${formatMoney(s.total)}</td>
-        <td><span class="pill ${s.payment_method}">${s.payment_method === "cash" ? "เงินสด" : "เงินในบัญชี"}</span></td>
         <td><span class="pill ${s.status === "voided" ? "voided" : "cash"}" ${s.void_reason ? `title="เหตุผล: ${s.void_reason}"` : ""}>${s.status === "voided" ? "ยกเลิกแล้ว" : "สำเร็จ"}</span></td>
         <td class="row-actions">${
           s.status === "voided" ? "" : `<button class="danger" onclick="voidSale(${s.id})">ยกเลิก</button>`
         }</td>
       </tr>`
-      )
-      .join("");
+          )
+          .join("")
+      : `<tr><td colspan="5">${emptyStateHtml("ยังไม่มีการขายวันนี้", "รายการจะขึ้นที่นี่หลังยืนยันการขาย")}</td></tr>`;
   }
 
   async function voidSale(id) {
@@ -333,7 +345,6 @@
     try {
       await Api.post(`/sales/${id}/void`, { reason });
       showMessage("ยกเลิกรายการเรียบร้อย", "success");
-      loadProducts();
       loadRecentSales();
     } catch (err) {
       showMessage(err.message, "error");
@@ -349,7 +360,6 @@
     box.innerHTML = `<div class="${type === "error" ? "error-box" : "success-box"}">${text}</div>`;
   }
 
-  loadProducts();
   loadRecentSales();
   renderCart();
 </script>

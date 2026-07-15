@@ -5,10 +5,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
-<div class="topbar" id="topbar"></div>
+<div class="app-shell">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
 
-<div class="container">
-  <div id="page-header"></div>
+    <div class="container">
+      <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
@@ -37,12 +40,15 @@
       <tbody id="user-body"></tbody>
     </table>
   </div>
+    </div>
+  </div>
 </div>
 
 <script src="/shared/api.js"></script>
 <script>
   Auth.requireLogin();
   renderTopbar("users");
+  renderSidebar("users");
   renderPageHeader("page-header", {
     eyebrow: "ผู้ดูแลระบบ",
     title: "ผู้ใช้งาน",

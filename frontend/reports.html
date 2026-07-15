@@ -5,10 +5,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/shared/style.css" />
 
-<div class="topbar" id="topbar"></div>
+<div class="app-shell">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
 
-<div class="container" style="max-width:720px">
-  <div id="page-header"></div>
+    <div class="container" style="max-width:720px">
+      <div id="page-header"></div>
   <div id="message"></div>
 
   <div class="card">
@@ -39,12 +42,15 @@
     <button onclick="importStudents()">นำเข้าข้อมูล</button>
     <div id="import-result" style="margin-top:12px"></div>
   </div>
+    </div>
+  </div>
 </div>
 
 <script src="/shared/api.js"></script>
 <script>
   Auth.requireLogin();
   renderTopbar("reports");
+  renderSidebar("reports");
   renderPageHeader("page-header", {
     eyebrow: "รายงาน",
     title: "รายงาน",
