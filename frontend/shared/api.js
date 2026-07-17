@@ -62,7 +62,10 @@ async function apiRequest(method, path, body) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 401) {
+  // A 401 on a normal request means the token expired — bounce to login.
+  // But the login endpoint itself returns 401 for wrong credentials; in that
+  // case let the caller show the error instead of silently reloading login.
+  if (res.status === 401 && path !== "/auth/login") {
     Auth.clearSession();
     window.location.href = "/login.html";
     throw new Error("Unauthorized");
