@@ -164,14 +164,9 @@ function brandHtml() {
 function navLinksHtml(activePage) {
   const isAdmin = Auth.getRole() === "admin";
   return `
-    ${isAdmin ? `<a href="/dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">${navIcon("dashboard")}แดชบอร์ด</a>` : ""}
     <a href="/pos.html" class="${activePage === "pos" ? "active" : ""}">${navIcon("pos")}ขายหน้าร้าน</a>
     <a href="/topup.html" class="${activePage === "topup" ? "active" : ""}">${navIcon("topup")}เติมเงิน</a>
     ${isAdmin ? `<a href="/products.html" class="${activePage === "products" ? "active" : ""}">${navIcon("products")}จัดการสินค้า</a>` : ""}
-    ${isAdmin ? `<a href="/students.html" class="${activePage === "students" ? "active" : ""}">${navIcon("students")}ทะเบียนนักเรียน</a>` : ""}
-    ${isAdmin ? `<a href="/finance.html" class="${activePage === "finance" ? "active" : ""}">${navIcon("finance")}การเงิน/ใบเสร็จ</a>` : ""}
-    ${isAdmin ? `<a href="/reports.html" class="${activePage === "reports" ? "active" : ""}">${navIcon("reports")}รายงาน</a>` : ""}
-    ${isAdmin ? `<a href="/users.html" class="${activePage === "users" ? "active" : ""}">${navIcon("users")}ผู้ใช้งาน</a>` : ""}
   `;
 }
 

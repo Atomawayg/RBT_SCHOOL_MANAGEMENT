@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
-from .routers import auth, finance, grades, products, reports, sales, students, users, wallet
+from .routers import auth, products, sales, wallet
 from .seed import run_seed
 
 Base.metadata.create_all(bind=engine)
@@ -15,14 +15,9 @@ run_seed()
 app = FastAPI(title="Pyc School POS")
 
 app.include_router(auth.router)
-app.include_router(users.router)
 app.include_router(products.router)
-app.include_router(students.router)
-app.include_router(grades.router)
 app.include_router(sales.router)
 app.include_router(wallet.router)
-app.include_router(finance.router)
-app.include_router(reports.router)
 
 
 @app.exception_handler(RequestValidationError)
